@@ -1,0 +1,870 @@
+<?php
+session_start();
+// Check if user is logged in
+$isLoggedIn = isset($_SESSION['user_id']);
+$username = $isLoggedIn ? htmlspecialchars($_SESSION['username']) : '';
+$email = $isLoggedIn && isset($_SESSION['email']) ? htmlspecialchars($_SESSION['email']) : '';
+$role = $isLoggedIn && isset($_SESSION['role']) ? $_SESSION['role'] : '';
+
+// --- START DATABASE CONNECTION & DATA FETCH (Integrated from animal.php) ---
+$servername = "localhost";
+$db_username = "root"; 
+$db_password = ""; 
+$dbname = "rrmsp_db"; 
+
+// Create connection
+$conn = new mysqli($servername, $db_username, $db_password, $dbname);
+
+// Check connection
+if ($conn->connect_error) {
+    error_log("Database Connection failed: " . $conn->connect_error);
+    $pets_data = []; // Initialize empty array if connection fails
+    $db_error = "We are currently experiencing a system issue. Please try again later.";
+} else {
+    // FETCH DATA FOR PET CARDS (Selecting all needed fields)
+    // IMPORTANT: Assuming your Pets table has these columns.
+    $pets_data = [];
+    $sql_pets = "SELECT PetID, PetName, Species, Breed, Gender, Age, CurrentStatus, IntakeDate, PhotoPath FROM Pets";
+    $result_pets = $conn->query($sql_pets);
+
+    if ($result_pets && $result_pets->num_rows > 0) {
+        while($row = $result_pets->fetch_assoc()) {
+            // Placeholders for fields that might be missing in your Pets table
+            // You should replace these with actual column names if they exist.
+            $row['PetWeight'] = 'N/A'; // Placeholder
+            $row['Location'] = 'Shelter'; // Placeholder
+            $row['Description'] = 'A lovely pet awaiting a forever home.'; // Placeholder
+            
+            $pets_data[] = $row;
+        }
+    }
+    // Close connection
+    $conn->close();
+}
+// --- END DATABASE CONNECTION & DATA FETCH ---
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Pet Adoption</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    /* Adopt.css combined content starts here */
+    *{
+      padding: 0;
+      margin: 0;
+      box-sizing: border-box;
+      font-family: "Poppins", sans-serif;
+    }
+
+    body{
+      background-color: #E8E1D9;
+
+    }
+
+    header{
+    position: relative;
+    }
+
+    /* This is style for Logo*/
+    .container_logo{
+     padding:0px 15px
+    }
+
+    .Logo_img{
+      border-radius: 50%;
+      height: 60px;
+      width: 60px;
+    }
+
+    /*Nav bar style */
+    .container{
+     height: 70px;
+     width: 90%;
+     background-color: #fff;
+     box-shadow: 0px 0px 10px;
+     position: fixed;
+     left: 5%;
+     display: flex;
+     justify-content:space-between;
+     align-items: center;
+     border-radius: 0px 0px 5px 5px;
+     z-index: 1;
+    }
+
+    nav,ul,li{
+      display: flex;
+      gap: 0px 20px;
+      list-style: none;
+      flex-wrap: wrap;
+    }
+
+    a{
+      color: #000;
+      text-decoration: none;
+      cursor: pointer;
+      font-size: 15px;
+    }
+
+    a:hover{
+      color: #c77a3b;
+    }
+
+    .Adop_span{
+        background-color: #CD8C5F;
+        padding: 5px 10px;
+        border-radius: 3px;
+        color: #fff;
+        transition: 0.2s ease-in-out;
+                            
+    }
+    /*Login style*/
+    .container_login{
+      padding: 0px 15px;
+    }
+
+    .Log_span{
+      color: #fff;
+    }
+    .btn_login{
+      padding: 5px 20px;
+      border: none;
+      background-color: #CD8C5F;
+      border-radius: 5px;
+      color: #fff;
+    }
+
+    .btn_login:hover{
+       background: #a8622f;
+    }
+
+    /* Profile Dropdown */
+    .profile-menu {
+      position: relative;
+      display: inline-block;
+    }
+
+    .profile-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 35px; /* Added from duplicated section */
+      margin-right: 17px; /* Added from duplicated section */
+      color: #CD8C5F; /* Added from duplicated section */
+    }
+
+    .dropdown-box {
+      display: none;
+      position: absolute;
+      top: 46px;
+      right: 0;
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+      width: 260px;
+      z-index: 100;
+      overflow: hidden;
+    }
+
+    .dropdown-header {
+      padding: 12px;
+      border-bottom: 1px solid #eee;
+      text-align: left;
+    }
+
+    .dropdown-header strong {
+      display: block;
+      font-size: 14px;
+    }
+
+    .dropdown-header small {
+      font-size: 12px;
+      color: #666;
+    }
+
+    .dropdown-box a {
+      display: block;
+      padding: 12px;
+      font-size: 14px;
+      text-decoration: none;
+      color: #333;
+      border-bottom: 1px solid #eee;
+    }
+
+    .dropdown-box a span {
+      display: block;
+      font-size: 12px;
+      color: #777;
+      margin-top: 4px;
+    }
+
+    .dropdown-box a:hover {
+      background: #f9f6f0;
+    }
+
+    .dropdown-box .logout {
+      display: block;
+      width: 100%;
+      text-align: center;
+      padding: 12px;
+      border: none;
+      background: none;
+      font-size: 14px;
+      font-weight: bold;
+      color: #e06d33;
+      cursor: pointer;
+    }
+
+    .dropdown-box .logout:hover {
+      background: #f9f6f0;
+    }
+
+        /* Flex layout for header to space elements properly */
+        header .container {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 0 30px;
+        }
+
+        /* Popup Overlay for Logout Confirmation */
+        .popup-overlay {
+          display: none;
+          position: fixed;
+          top: 0; left: 0;
+          width: 100%; height: 100%;
+          background: rgba(0,0,0,0.5);
+          justify-content: center;
+          align-items: center;
+          z-index: 1000;
+        }
+
+        .popup {
+          background: #fff;
+          padding: 20px;
+          border-radius: 8px;
+          text-align: center;
+          width: 320px;
+          box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        .popup h3 {
+          margin: 0 0 12px;
+          font-size: 16px;
+          font-weight: normal;
+          color: #333;
+        }
+
+        .popup button {
+          margin: 8px;
+          padding: 8px 16px;
+          border: none;
+          border-radius: 4px;
+          cursor: pointer;
+          font-weight: normal;
+        }
+
+        .popup .confirm {
+         background: #cd8c5f;
+            border: none;
+            color: white;
+            padding: 8px 24px;
+            border-radius: 5px;
+            cursor: pointer;   
+        }
+
+        .popup .cancel {
+           background: #ccc;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        
+        
+        /* This is style for Logo*/
+        
+        .search-box {
+          width: 350px;
+          margin: 10px auto;
+          border-radius: 10px;
+          padding: 20px;
+          color: #fff;
+          position: fixed;
+          z-index: 1;
+          border: none;
+          top: 60px;  
+          left:10%;
+        }
+
+        .search-box select {
+          width: 100%;
+          padding: 10px;
+          border-radius: 8px;
+          font-size: 14px;
+          appearance: none;
+          background-color: #fff;
+          color: #cd8c5f;
+          cursor: pointer;
+          font-weight: 600;
+          transition: all 0.4s ease-in-out;
+        }
+
+        .card-grid {
+          display: grid;
+          grid-template-columns: repeat(4, 1fr);
+          gap: 30px;
+          max-width: 1200px;
+          margin: 0 auto;
+          padding: 135px 20px ;
+          box-sizing: border-box;
+        }
+
+        .pet-card {
+          background-color: white;
+          border-radius: 15px;
+          box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.1);
+          text-align: center;
+          padding: 0;
+          margin-top: 60px;
+          width: 250px;
+          margin-left: auto;
+          margin-right: auto;
+          position: relative;
+          cursor: pointer;
+          transition: transform 0.3s ease;
+        }
+
+        .pet-card:hover {
+          transform: scale(1.05);
+          box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+        }
+
+        .pet-card img {
+          width: 200px;
+          height: 180px;
+          object-fit: cover;
+          border-radius: 8px;
+          margin-top: -40px;
+          background-color: white;
+          box-shadow: 0px 4px 8px rgba(0, 0, 0, 0.1);
+          transition: transform 0.3s ease;
+        }
+
+        .pet-card img.zoomed {
+          transform: scale(1.1);
+          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+        }
+
+        .pet-card h3 {
+          font-size: 16px;
+          font-weight: bold;
+          margin: 10px 0 5px;
+          color: #504139;
+        }
+
+        .pet-card p {
+          color: #444;
+          font-size: 14px;
+          margin: 0 0 10px;
+        }
+
+        .details-panel {
+          position: fixed;
+          top: 200px;
+          left: 17%;
+          width: 820px;
+          height: 380px;
+          background-color: white;
+          border-radius: 20px;
+          box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+          padding: 20px;
+          z-index: 10000;
+          display: none;
+          flex-direction: row;
+          gap: 30px;
+        }
+
+        #closeDetails {
+          position: absolute;
+          top: 15px;
+          right: 15px;
+          background: #cd8c5f;
+          color: white;
+          border: none;
+          border-radius: 50%;
+          width: 30px;
+          height: 30px;
+          font-size: 20px;
+          line-height: 28px;
+          cursor: pointer;
+          font-weight: bold;
+          box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+          transition: background-color 0.3s ease;
+          z-index: 10;
+        }
+
+        #closeDetails:hover {
+          background-color: #a36f46;
+        }
+
+        .details-image-container img {
+          width: 350px;
+          height: 320px;
+          margin-left: 20px;
+          margin-top: 10px;
+          object-fit: cover;
+          border-radius: 20px;
+          transition: transform 0.3s ease;
+          cursor: pointer;
+        }
+
+        .details-info {
+          color: #504139;
+          margin-top: 25px;
+          margin-left: 10px;
+          flex: 1;
+          font-size: 16px;
+          min-width: 280px;
+        }
+
+        .details-info h2 {
+          margin-top: 0;
+          color: #cd8c5f;
+        }
+
+        .details-info p {
+          margin: 8px 0;
+          font-weight: 600;
+        }
+        #detailsDescription {
+          margin-top: 20px; 
+          margin-bottom: 20px; 
+        }
+
+        .details-info .apply-btn {
+          padding: 10px 20px;
+          font-size: 16px;
+          border-radius: 10px;
+          display: inline-block;
+          margin: 8px auto 0;
+          max-width: 1200px;
+          background-color: #c48b5f;
+          color: white;
+          font-weight: 700;
+          transition: 0.3s ease;
+        }
+
+        .details-info .apply-btn:hover {
+          background-color: #a36f46;
+        }
+
+        #overlay {
+          position: fixed;
+          top: 0;
+          left: 0;
+          width: 100vw;
+          height: 100vh;
+          justify-content: center;
+          backdrop-filter: blur(5px);
+          background: rgba(255, 255, 255, 0.3);
+          z-index: 9000;
+          display: none ;
+        }
+
+        .container_details-panel{
+          height: 100vh;
+          width: 100%;
+          display: flex;
+          justify-content: center;
+          align-items: center;
+        }
+
+        @media (max-width: 1024px) {
+          .card-grid {
+            grid-template-columns: repeat(3, 1fr);
+          }
+
+          .navbar {
+            margin: 0 40px;
+            padding: 15px 20px;
+          }
+
+          .details-panel {
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+            right: auto;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90vw;
+          }
+
+          .details-image-container img {
+            width: 90vw;
+            height: auto;
+            margin-left: 0;
+            margin-top: 0;
+          }
+
+          .details-info {
+            min-width: auto;
+            width: 90vw;
+            text-align: center;
+          }
+        }
+
+        @media (max-width: 768px) {
+        .card-grid {
+            grid-template-columns: repeat(2, 1fr);
+        }
+
+          .navbar {
+            margin: 0 20px;
+            flex-wrap: wrap;
+            padding: 15px 15px;
+            border-radius: 0;
+        }
+
+          .nav-center {
+            justify-content: center;
+            width: 100%;
+            gap: 15px;
+            margin-top: 10px;
+        }
+
+          .nav-right {
+            width: 100%;
+            justify-content: center;
+            margin-top: 10px;
+        }
+        .nav-left img {
+            height: 50px;
+            border-radius: 50%;
+        }
+          .search-box {
+            width: 90%;
+          }
+        }
+
+        @media (max-width: 480px) {
+        .card-grid {
+            grid-template-columns: 1fr;
+            gap: 20px;
+            padding: 10px;
+        }
+
+        .navbar {
+            margin: 0 10px;
+        }
+
+        .navbar a,
+        .navbar .btn {
+            font-size: 14px;
+            padding: 8px 10px;
+        }
+
+        .nav-center {
+            gap: 10px;
+        }
+
+        .search-box {
+            width: 95%;
+            padding: 10px;
+          }
+        }
+
+    .How_to_help_selector{
+      border: none;
+    }
+    
+    /* End of Adopt.css combined content */
+  </style>
+</head>
+  
+<body>
+      <header>
+    <div class="container">
+      <div class="container_logo">
+        <img class="Logo_img" src="../img/logo.jpeg" alt="Supremo ForBabies logo">
+      </div>
+
+      <nav>
+        <ul>
+          <li><a href="../HomeFile/Homepage.php">Home</a></li>
+          <li><a href="../OurMissionFile/OurMission.php">Our Mission</a></li>
+          <li><a href="../AdoptFile/Adopt.php"><span class="Adop_span">Adopt</span></a></li>
+          <li><a href="../RehomeFile/Rehome.php">Rehome</a></li>
+          <li>
+            <select class="How_to_help_selector" onchange="navigateToPage(this.value)">
+                <option value="">How to help</option>
+                <option value="../DonationFile/donation.php">Donation</option> 
+                <option value="../AdminFile/volunteer.php">Volunteer</option>  
+            </select>
+          </li>
+          <li><a href="../contact/contact.php">Contact</a></li>
+        </ul>
+      </nav>
+      <?php if ($isLoggedIn): ?>
+        <div class="profile-menu">
+          <div class="profile-icon" id="profileIcon"><i class="fa-solid fa-user-circle"></i></div>
+          <div class="dropdown-box" id="dropdownBox">
+            <div class="dropdown-header">
+              <strong><?= $username ?></strong>
+              <small><?= $email ?></small>
+            </div>
+
+              <?php if ($role === 'admin'): ?>
+                  <a href="../AdminFile/admin.php">View Dashboard<span>Go to Admin control panel</span></a>
+              <?php else: ?>
+                  <a href="../HomeFile/profile.php">View Profile<span>See your public profile</span></a>
+              <?php endif; ?>
+
+            <button type="button" class="logout" id="logoutBtn">Log out</button>
+          </div>
+        </div>
+      <?php else: ?>
+        <div class="container_login">
+          <button class="btn_login"><a href="../loginFile/login.php"><span class="Log_span">Log In</span></a></button>
+        </div>  
+      <?php endif; ?>
+    </div>
+
+  <div class="popup-overlay" id="logoutPopup">
+    <div class="popup">
+      <h3>Are you sure you want to log out?</h3>
+      <button class="confirm" id="confirmLogout">Yes</button>
+      <button class="cancel" id="cancelLogout">Cancel</button>
+    </div>
+  </div>
+  </header>
+    
+  <div class="search-box">
+  <select id="categorySelect">
+    <option value="all">Select Pet Category</option>
+    <option value="dog">Dog</option>
+    <option value="cat">Cat</option>
+  </select>
+  </div>
+
+  <div class="card-grid">
+  <?php if (!empty($pets_data)): ?>
+    <?php foreach ($pets_data as $pet): 
+        // Data mapping
+        $category = strtolower($pet['Species']); // used for filtering: dog, cat, other
+        $name = htmlspecialchars($pet['PetName']);
+        $breed = htmlspecialchars($pet['Breed']);
+        $gender = htmlspecialchars($pet['Gender']);
+        $age = htmlspecialchars($pet['Age']);
+        $location = htmlspecialchars($pet['Location']); // Placeholder data
+        $weight = htmlspecialchars($pet['PetWeight']); // Placeholder data
+        $intake = htmlspecialchars($pet['IntakeDate']);
+        $description = htmlspecialchars($pet['Description']); // Placeholder data
+        
+        $db_image_path = htmlspecialchars($pet['PhotoPath']); 
+        
+        // --- IMAGE PATH FIX: CORRECTED FOR 'img/' FOLDER ---
+        
+        // 1. Extract only the filename (e.g., 'dog.jpg' from 'uploads/dog.jpg')
+        $image_filename = basename($db_image_path); 
+        
+        // 2. Construct the correct relative path to the 'img' folder
+        // Adopt.php is in 'adoptfile/', images are in 'img/' which is in the parent directory '../'
+        $image_src = "../img/" . $image_filename; 
+
+        // 3. Optional: Add a default image check for robustness
+        // Note: For this to work, you need to ensure an image with the exact filename 
+        // exists in the ../img/ folder, or provide a default fallback image.
+        // For simplicity, we'll rely on the path being correct relative to your folder structure.
+        // If the path in the database is already correct (e.g., '../img/dog.jpg'), use it directly.
+        // For this example, we keep the logic from animal.php's card display for consistency.
+        
+        // If '../img/default_paw.png' doesn't exist, remove this section:
+        if (!file_exists($image_src) || is_dir($image_src)) {
+            $image_src = '../img/default_paw.png'; // Fallback
+        }
+        // --- END IMAGE PATH FIX ---
+
+        // Determine adoptable status
+        $isAdoptable = ($pet['CurrentStatus'] === 'Available for Adoption') ? 'yes' : 'no';
+    ?>
+        <div class="pet-card" 
+            data-category="<?= $category ?>" 
+            data-name="<?= $name ?>" 
+            data-breed="<?= $breed ?>" 
+            data-gender="<?= $gender ?>" 
+            data-weight="<?= $weight ?>" 
+            data-age="<?= $age ?>" 
+            data-location="<?= $location ?>" 
+            data-intake="<?= $intake ?>" 
+            data-description="<?= $description ?>" 
+            data-image="<?= $image_src ?>" 
+            data-adoptable="<?= $isAdoptable ?>">
+            <img src="<?= $image_src ?>" alt="<?= $name ?>" />
+            <h3><?= $name ?></h3>
+            <p><?= $gender ?> · <?= $age ?></p>
+        </div>
+    <?php endforeach; ?>
+  <?php elseif (isset($db_error)): ?>
+    <div style="grid-column: 1 / -1; text-align: center; padding: 50px;">
+        <p style="color: red; font-weight: bold;"><?= $db_error ?></p>
+    </div>
+  <?php else: ?>
+    <div style="grid-column: 1 / -1; text-align: center; padding: 50px;">
+        <p>No pets are currently available for adoption.</p>
+    </div>
+  <?php endif; ?>
+</div>
+
+  <div id="overlay">
+
+  <div class="container_details-panel">
+      <div class="details-panel" id="detailsPanel">
+    <button id="closeDetails">&times;</button>
+    <div class="details-image-container">
+      <img id="detailsImage" src="../img/" alt="Pet" />
+    </div>
+    <div class="details-info">
+      <h2 id="detailsName"></h2>
+      <p><strong>Breed:</strong> <span id="detailsBreed"></span></p>
+      <p><strong>Gender:</strong> <span id="detailsGender"></span></p>
+      <p><strong>Weight:</strong> <span id="detailsWeight"></span></p> 
+      <p><strong>Age:</strong> <span id="detailsAge"></span></p>
+      <p><strong>Location:</strong> <span id="detailsLocation"></span></p>
+      <p><strong>Intake Date:</strong> <span id="detailsIntake"></span></p>
+      <p id="detailsDescription"></p>
+      <div id="adoptionStatusContainer">
+        </div>
+      
+    </div>
+  </div>
+  </div>
+  </div>
+</body>
+<script>
+  // --- Adopt.js combined content starts here ---
+  const petCards = document.querySelectorAll('.pet-card');
+  const detailsPanel = document.getElementById('detailsPanel');
+  const closeDetailsBtn = document.getElementById('closeDetails');
+  const overlay = document.getElementById('overlay');
+  const detailsImage = document.getElementById('detailsImage');
+  const detailsName = document.getElementById('detailsName');
+  const detailsBreed = document.getElementById('detailsBreed');
+  const detailsGender = document.getElementById('detailsGender');
+  const detailsWeight = document.getElementById('detailsWeight'); 
+  const detailsAge = document.getElementById('detailsAge');
+  const detailsLocation = document.getElementById('detailsLocation');
+  const detailsIntake = document.getElementById('detailsIntake');
+  const detailsDescription = document.getElementById('detailsDescription');
+  const adoptionStatusContainer = document.getElementById('adoptionStatusContainer'); 
+
+  petCards.forEach(card => {
+    card.addEventListener('click', () => {
+      detailsPanel.style.display = 'flex';
+      overlay.style.display = 'block';
+
+      detailsImage.src = card.dataset.image;
+      detailsImage.alt = card.dataset.name;
+      detailsName.textContent = card.dataset.name;
+      detailsBreed.textContent = card.dataset.breed;
+      detailsGender.textContent = card.dataset.gender;
+      detailsWeight.textContent = card.dataset.weight; // Added missing weight population
+      detailsAge.textContent = card.dataset.age;
+      detailsLocation.textContent = card.dataset.location;
+      detailsIntake.textContent = card.dataset.intake;
+      detailsDescription.textContent = card.dataset.description;
+
+      const isAdoptable = card.dataset.adoptable === 'yes';
+      
+      if (isAdoptable) {
+        // Link must be relative to Adopt.php location, so 'apply.php' should be in the same folder
+        adoptionStatusContainer.innerHTML = '<a href="apply.php" class="apply-btn">Apply to Adopt</a>';
+      } else {
+        adoptionStatusContainer.innerHTML = '<p style="color: #cd8c5f; font-weight: bold; margin-top: 40px; text-align: left;">This pet is currently not available for adoption.</p>';
+      }
+    });
+  });
+
+  // CLose button functionality
+  closeDetailsBtn.addEventListener('click', () => {
+    detailsPanel.style.display = 'none';
+    overlay.style.display = 'none';
+  });
+
+  // Redirect based on role
+      function goToDashboard() {
+        // The role variable is now a PHP embedded string
+        const userRole = "<?= $role ?>";
+
+        if (userRole === "admin") {
+          window.location.href = "../AdminFile/admin.php";
+        } else if (userRole === "volunteer") {
+          window.location.href = "../VolunteerDashboard/volunteer_dashboard.php";
+        } else {
+          // If not logged in, go to homepage
+          window.location.href = "../HomeFile/Homepage.php";
+        }
+      }
+
+  // --- LOGOUT POPUP ---
+  const profileIcon = document.getElementById('profileIcon');
+  const dropdownBox = document.getElementById('dropdownBox');
+  const logoutBtn = document.getElementById('logoutBtn');
+  const logoutPopup = document.getElementById('logoutPopup');
+  const confirmLogout = document.getElementById('confirmLogout');
+  const cancelLogout = document.getElementById('cancelLogout');
+
+  if (profileIcon && dropdownBox) {
+    profileIcon.addEventListener('click', (e) => {
+      e.stopPropagation();
+      dropdownBox.style.display = dropdownBox.style.display === 'block' ? 'none' : 'block';
+    });
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.profile-menu')) dropdownBox.style.display = 'none';
+    });
+  }
+
+  if (logoutBtn) logoutBtn.addEventListener('click', () => logoutPopup.style.display = 'flex');
+  if (confirmLogout) confirmLogout.addEventListener('click', () => window.location.href = "../loginFile/logout.php");
+  if (cancelLogout) cancelLogout.addEventListener('click', () => logoutPopup.style.display = 'none');
+  
+  // The original '}' at the end of Adopt.js was likely an error/mismatch, removed it.
+
+  // --- FILTER BY CATEGORY (from script block in Adopt.php) ---
+  const categorySelect = document.getElementById('categorySelect');
+
+  if (categorySelect) {
+    const petCards = document.querySelectorAll('.pet-card');
+
+    categorySelect.addEventListener('change', () => {
+      const selectedCategory = categorySelect.value.toLowerCase();
+
+      petCards.forEach(card => {
+        const cardCategory = card.dataset.category.toLowerCase();
+
+        if (selectedCategory === 'all') {
+          card.style.display = 'block';
+        } else if (cardCategory === selectedCategory) {
+          card.style.display = 'block';
+        } else {
+          card.style.display = 'none';
+        }
+      });
+    });
+  }
+
+  function navigateToPage(value) {
+      if (value) {
+          window.location.href = value;
+      }
+  }
+  // --- End of combined script content ---
+</script>
+</html>

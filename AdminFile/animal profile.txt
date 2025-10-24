@@ -1,0 +1,179 @@
+//animal profile
+
+SET FOREIGN_KEY_CHECKS = 0;
+
+-- 2. TABLE 1: Pets
+-- PetKey is the integer primary key for auto-increment logic.
+-- PetID is the VARCHAR column that the trigger will populate (e.g., P001).
+CREATE TABLE Pets (
+    PetKey INT AUTO_INCREMENT PRIMARY KEY, 
+    PetID VARCHAR(10) UNIQUE, 
+    PetName VARCHAR(100) NOT NULL,
+    Species VARCHAR(50),
+    Breed VARCHAR(50),
+    Gender CHAR(1),
+    Age VARCHAR(50), 
+    CurrentStatus VARCHAR(100),
+    IntakeDate DATE
+);
+
+-- 3. TABLE 2: RescueHistory (References PetKey)
+CREATE TABLE RescueHistory (
+    HistoryID INT AUTO_INCREMENT PRIMARY KEY,
+    PetKey INT NOT NULL,
+    RescuerReportedBy VARCHAR(100),
+    DateEncoded DATE,
+    AgeAtRescue VARCHAR(50),
+    RescueDate DATE,
+    LocationOfRescue VARCHAR(255),
+    FOREIGN KEY (PetKey) REFERENCES Pets(PetKey)
+);
+
+-- 4. TABLE 3: PetAssessments (References PetKey)
+CREATE TABLE PetAssessments (
+    AssessmentID INT AUTO_INCREMENT PRIMARY KEY,
+    PetKey INT NOT NULL,
+    HealthStatus VARCHAR(100),
+    VaccinationDetails TEXT,
+    MedicalHistory TEXT,
+    SpayNeuterStatus VARCHAR(50),
+    CareNeeds TEXT,
+    NextCheckupDate DATE,
+    FOREIGN KEY (PetKey) REFERENCES Pets(PetKey)
+);
+
+
+-- 5. TRIGGER TO AUTO-GENERATE PetID (P001, P002, etc.)
+-- This is the code that ensures PetID is created automatically on insertion.
+DELIMITER $$
+CREATE TRIGGER before_insert_pets
+BEFORE INSERT ON Pets
+FOR EACH ROW
+BEGIN
+    SET NEW.PetID = CONCAT('P', LPAD( (SELECT AUTO_INCREMENT FROM information_schema.tables WHERE table_name = 'Pets' AND table_schema = DATABASE()), 3, '0'));
+END$$
+DELIMITER ;
+
+
+-- 6. DATA INSERTS (We only insert the PetName, the PetID is generated automatically)
+INSERT INTO Pets (PetName, Species, Breed, Gender, Age, CurrentStatus, IntakeDate) VALUES
+('Maru', 'Dog', 'Aspin', 'M', '2 years old', 'Available for Adoption', '2025-04-04'),
+('Ashcole', 'Cat', 'Puspin', 'F', '3 years old', 'Under Caretaking', '2024-03-15');
+
+-- Now we link the rescue/medical data by checking the PetName
+INSERT INTO RescueHistory (PetKey, RescuerReportedBy, DateEncoded, AgeAtRescue, RescueDate, LocationOfRescue) 
+SELECT PetKey, 'Juan Dela Cruz', '2025-04-05', '8 months old', '2025-04-04', 'Bagong Barrio, Caloocan City'
+FROM Pets WHERE PetName = 'Maru';
+
+INSERT INTO PetAssessments (PetKey, HealthStatus, VaccinationDetails, MedicalHistory, SpayNeuterStatus, CareNeeds, NextCheckupDate) 
+SELECT PetKey, 'Healthy', 'Rabies (Up to date), 5-in-1 (Completed), Deworming (Monthly)', 'None', 'Yes', 'None', '2025-10-15'
+FROM Pets WHERE PetName = 'Maru';
+
+INSERT INTO PetAssessments (PetKey, HealthStatus, VaccinationDetails, MedicalHistory, SpayNeuterStatus, CareNeeds, NextCheckupDate) 
+SELECT PetKey, 'Under Treatment', 'Rabies (Up to date), 4-in-1 (Completed), Deworming (Monthly)', 'Skin disease before, now eye infection', 'Scheduled', 'Dietary restrictions (wet food only)', '2025-09-20'
+FROM Pets WHERE PetName = 'Ashcole';
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+
+
+//rehoming
+
+
+
+-- Temporarily disable foreign key checks to allow dropping tables
+SET FOREIGN_KEY_CHECKS = 0; 
+
+
+-- 2. CREATE Tables (Structure remains the same)
+CREATE TABLE RehomedPets (
+    RehomeID INT AUTO_INCREMENT PRIMARY KEY,
+    PetKey INT NOT NULL, 
+    DateRehomed DATE NOT NULL,
+    AdopterName VARCHAR(100) NOT NULL,
+    Notes TEXT,
+    FOREIGN KEY (PetKey) REFERENCES Pets(PetKey)
+);
+
+CREATE TABLE RehomingApplications (
+    ApplicationID INT AUTO_INCREMENT PRIMARY KEY,
+    ApplicantName VARCHAR(100) NOT NULL,
+    SubmissionDate DATE NOT NULL,
+    ApplicationNotes TEXT,
+    Status ENUM('Pending', 'Approved', 'Rejected') NOT NULL DEFAULT 'Pending',
+    PetType VARCHAR(50), 
+    OwnerAge INT
+);
+
+CREATE TABLE DailyCaretaking (
+    DailyRecordID INT AUTO_INCREMENT PRIMARY KEY,
+    PetKey INT NOT NULL,
+    CaretakerAssigned VARCHAR(100),
+    FeedingSchedule TEXT,
+    ExerciseSchedule TEXT,
+    MedicalNeeds TEXT,
+    Hygiene TEXT,
+    BehaviorNotes TEXT,
+    DateUpdated DATE NOT NULL,
+    FOREIGN KEY (PetKey) REFERENCES Pets(PetKey)
+);
+
+CREATE TABLE OwnerSupport (
+    SupportLogID INT AUTO_INCREMENT PRIMARY KEY,
+    PetKey INT NOT NULL,
+    OwnerNameContact VARCHAR(255),
+    TypeOfSupport VARCHAR(100),
+    QuantityAmount VARCHAR(100),
+    DateOfSupport DATE NOT NULL,
+    Remarks TEXT,
+    FOREIGN KEY (PetKey) REFERENCES Pets(PetKey)
+);
+
+-- 3. INSERT New Pets (Using high IDs (P99x) to avoid conflicts with existing Pet IDs P001-P009)
+-- We use INSERT IGNORE to skip insertion if the pet names already exist.
+INSERT IGNORE INTO Pets (PetID, PetName, Species, Breed, Gender, Age, CurrentStatus, IntakeDate) VALUES
+('P991', 'Mica', 'Cat', 'Persian', 'F', '1 year', 'Rehomed', '2024-12-01'), 
+('P992', 'Bruno', 'Dog', 'Labrador', 'M', '4 years', 'Rehomed', '2025-06-15'), 
+('P993', 'Snow', 'Cat', 'Siamese', 'F', '2 years', 'Rehomed', '2025-07-20'); 
+
+-- Update Ashcole status for RehomedPets data integrity
+UPDATE Pets SET CurrentStatus = 'Rehomed' WHERE PetName = 'Ashcole';
+
+-- 4. Insert Dependent Data (Using PetName to dynamically find the correct PetKey)
+
+-- RehomedPets
+INSERT INTO RehomedPets (PetKey, DateRehomed, AdopterName, Notes)
+SELECT PetKey, '2025-03-12', 'Juan Dela Cruz', 'Healthy and playful' FROM Pets WHERE PetName = 'Ashcole';
+
+INSERT INTO RehomedPets (PetKey, DateRehomed, AdopterName, Notes)
+SELECT PetKey, '2025-01-20', 'Ana Cruz', 'Shy but affectionate' FROM Pets WHERE PetName = 'Mica';
+
+INSERT INTO RehomedPets (PetKey, DateRehomed, AdopterName, Notes)
+SELECT PetKey, '2025-07-10', 'Marco Reyes', 'Good with kids' FROM Pets WHERE PetName = 'Bruno';
+
+INSERT INTO RehomedPets (PetKey, DateRehomed, AdopterName, Notes)
+SELECT PetKey, '2025-08-05', 'Leah Tan', 'Indoor cat' FROM Pets WHERE PetName = 'Snow';
+
+
+-- RehomingApplications
+INSERT INTO RehomingApplications (ApplicantName, SubmissionDate, Status, PetType, OwnerAge) VALUES
+('Kent Villanueva', '2025-04-02', 'Pending', 'Dog', 26),
+('Kiara Salvador', '2025-03-25', 'Approved', 'Cat', 24),
+('Jiro Santos', '2025-03-02', 'Rejected', 'Dog', 29),
+('Rhea Domingo', '2025-08-18', 'Pending', 'Dog', 31);
+
+
+-- DailyCaretaking (using Maru and Ashcole)
+INSERT INTO DailyCaretaking (PetKey, CaretakerAssigned, FeedingSchedule, ExerciseSchedule, MedicalNeeds, Hygiene, BehaviorNotes, DateUpdated)
+SELECT PetKey, 'Juan Dela Cruz', '8:00 AM - Dry Food', '2x daily - 7:00 AM, 5:00 PM', 'Vitamin C daily', 'Bath weekly', 'Playful', '2025-06-01' FROM Pets WHERE PetName = 'Maru'; 
+
+INSERT INTO DailyCaretaking (PetKey, CaretakerAssigned, FeedingSchedule, ExerciseSchedule, MedicalNeeds, Hygiene, BehaviorNotes, DateUpdated)
+SELECT PetKey, 'May Lopez', '7:30 AM - Wet Food', '1x daily - 6:00 AM', 'None', 'Groom weekly', 'Calm', '2025-08-20' FROM Pets WHERE PetName = 'Ashcole';
+
+
+-- OwnerSupport (using Maru)
+INSERT INTO OwnerSupport (PetKey, OwnerNameContact, TypeOfSupport, QuantityAmount, DateOfSupport, Remarks)
+SELECT PetKey, 'Maria Santos / 09171234567', 'Food donation (Dry Food)', '5 kg', '2025-05-15', 'For 1 month supply' FROM Pets WHERE PetName = 'Maru'; 
+
+-- Re-enable foreign key checks
+SET FOREIGN_KEY_CHECKS = 1;

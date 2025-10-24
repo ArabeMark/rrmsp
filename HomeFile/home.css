@@ -1,0 +1,624 @@
+*{
+  padding: 0;
+  margin: 0;
+  box-sizing: border-box;
+  font-family: "Poppins", sans-serif;
+}
+
+body{
+  background-color: #fff;
+}
+
+header{
+position: relative;
+}
+
+.Bg_home{
+  background-image:url(../img/bg_image.jpg);
+  background-position: center;
+  background-size: cover;
+  height: 100vh;
+  width: 100%;
+  clip-path: polygon(100% 0, 100% 70%, 50% 100%, 0 70%, 0 0); 
+  position:relative;
+}
+
+.cover{
+  background-color: #CD8C5F;
+  background-position: center;
+  background-size: cover;
+  height: 100vh;
+  width: 100%;
+  clip-path: polygon(100% 0, 100% 70%, 50% 100%, 0 70%, 0 0); 
+  position:absolute;
+  opacity: 0.2;
+}
+
+
+/* This is style for Logo*/
+.container_logo{
+ padding:0px 15px
+}
+
+.Logo_img{
+  border-radius: 50%;
+  height: 60px;
+  width: 60px;
+}
+
+/*Nav bar style */
+.container{
+ height: 70px;
+ width: 90%;
+ background-color: #fff;
+ box-shadow: 0px 0px 10px;
+ position: fixed;
+ left: 5%;
+ display: flex;
+ justify-content:space-between;
+ align-items: center;
+ border-radius: 0px 0px 5px 5px;
+ z-index: 2;
+}
+
+nav,ul,li{
+  display: flex;
+  gap: 0px 30px;
+  list-style: none;
+  flex-wrap: wrap;
+}
+
+a{
+  color: #000;
+  text-decoration: none;
+  cursor: pointer;
+  font-size: 15px;
+}
+
+a:hover{
+  color: #c77a3b;
+}
+.Home_span{
+    background-color: #CD8C5F;
+    padding: 5px 10px;
+    border-radius: 3px;
+    color: #fff;
+    transition: 0.2s ease-in-out;
+                        
+}
+/*Login style*/
+.container_login{
+  padding: 0px 15px;
+}
+
+.Log_span{
+  color: #fff;
+}
+.btn_login{
+  padding: 5px 20px;
+  border: none;
+  background-color: #CD8C5F;
+  border-radius: 5px;
+  color: #fff;
+}
+
+.btn_login:hover{
+   background: #a8622f;
+   color: #fff;
+}
+.container_txt{
+  position: relative;
+  height: 600px;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+}
+
+.title{
+   color: #fff;
+   font-family: "Roboto", sans-serif;
+   font-weight: 400px;
+   font-size: 40px;
+   position: absolute;
+   width:650px;
+   display: flex;
+   text-align: center;
+   opacity: 1;
+}
+
+ .button_container{
+   position: absolute;
+   top: 400px;
+   left:41%;
+   width: 500px;
+   display: flex;
+   text-align: center;
+ }
+
+ section{
+  width: 100%;
+  display: flex;
+  justify-content: space-around;
+  align-items:center;
+ }
+
+  .p_txt{
+  width: 500PX;
+  font-size: 20px;
+  animation: appear linear;
+  animation-timeline: view(5%);
+ }
+
+ .Discription{
+  height: 500px;
+ }
+.dcpt{
+  height: 650px;
+  width: 500px;
+  clip-path: polygon(0 70%, 0 21%, 100% 0, 100% 84%);
+  margin-top: 100px;
+  margin-bottom: 50px;
+}
+
+.dcpt_image{
+  position:static;
+  z-index: 1;
+}
+
+.create_Container{
+  background-color: #CD8C5F;
+  background-position: center;
+  background-size: cover;
+  height: 100vh;
+  width: 100%;
+  clip-path: polygon(100% 0, 100% 70%, 50% 100%, 0 70%, 0 0); 
+  position:absolute;
+  opacity: 0.2;
+}
+
+ /*This is Our Table for creat free acount*/
+ 
+ .Create_acc_container{
+  height: 300px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  background-image: url(../img/Other_pets_image.jpg);
+  background-position: center;
+  background-size: cover;
+  clip-path: polygon(50% 0, 100% 50%, 100% 100%, 0 100%, 0 50%);
+ }
+
+ .cover_Creat_acc_container{
+  background-color: #CD8C5F;
+  background-position: center;
+  background-size: cover;
+  height: 100vh;
+  width: 100%;
+  clip-path: polygon(50% 0, 100% 50%, 100% 100%, 0 100%, 0 50%);
+  position:absolute;
+  opacity: 0.2;
+  z-index: 0;
+ }
+
+ .Creat_acc{
+  width:400px;
+ }
+
+ .Create_title,
+ .Create_par,
+ .Creat_par2,
+ .Rgt_btn,
+ .Register_btn{
+  z-index: 1;
+ }
+
+ .Create_title{
+  color: #fff;
+  font-family: sans-serif;
+  font-weight: bold;
+  font-size: 25px;
+ }
+
+ .Create_par{
+  color:#fff;
+  margin-top: 20px;
+ }
+
+ .Creat_par2{
+  color: #fff;
+ }
+.Par_cont{
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  width:800px;
+}
+ .Rgt_btn{
+  padding: 5px 20px;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  margin-top: 10px;
+  background: #CD8C5F; 
+  transition: 0.2s ease-in-out;
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+ }
+
+.Rgt_btn:hover{
+  background-color: #fff;
+}
+
+ .Rgt_btn_st{
+  color: #fff;
+  font-size:15px;
+  text-decoration: none;
+ }
+ 
+ .Rgt_btn_st:hover{
+  color: #CD8C5F;
+  background-color:#fff;
+ }
+
+
+
+ /* Container_for_information*/
+
+ .Container_for_information{
+  height: 300px;
+  width: 100%;
+  background-color: #FFF;
+  display: grid;  
+  grid-template-columns: 4fr 50px 4fr;
+  grid-template-rows: 300px 300px 300px ;
+  place-items:center;
+ }
+
+ .info_N_Add{
+  height: 200px;
+  width: 400px;
+  margin-top: 40px;
+ }
+
+ .Image_logo{
+  border-radius: 50%;
+  height: 60px;
+  width: 60px;
+ }
+
+ .empty_box2{
+  height: 260px;
+  width: 3px;
+  background-color: #6e6767;
+ }
+
+ .PhoneNum{
+  margin-top: 20px;
+  font-size:15px;
+  color: #000;
+ }
+
+ .Address{
+  margin-top: 5px;
+  font-size:15px;
+  font-weight:200px;
+  color: #000;
+ }
+
+ .Link_address{
+  text-decoration: none;
+  color: #000;
+  font-size:13px;
+ }
+
+ .Link_address:hover{
+  color: rgb(122, 115, 115);
+  text-decoration: underline;
+ }
+
+ /*This is our container for Time Opening*/
+
+ .Time_title{
+  color: #7a7777;
+  font-size:30px;
+ }
+
+ .time{
+  color: #000;
+  font-size: 20px;
+  padding: 20px 50px;
+ }
+
+ .text1,
+ .text2{
+  padding: 5px 0px;
+ }
+   .bt_Adopt, .bt_Rehome{
+  margin-left: 25px;
+  padding: 5px 25px;
+  border: none;
+  border-radius: 5px;
+  color: #fff;
+  cursor: pointer;
+ }
+  .bt_Adopt {
+  color: #cd8c5f;
+  border: 1px solid #fff;
+  background: rgba(255, 255, 255, 0.023); 
+  transition: 0.2s ease-in-out;
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+ }
+  .bt_Adopt a{color: #fff; text-decoration:none;}
+  
+ .bt_Adopt:hover{
+  background: #fff;
+  box-shadow: 2 4px 4px rgba(0, 0, 0, 0.2);
+ }
+ .bt_Adopt:hover a {
+  color: #CD8C5F;
+}
+
+  .bt_Rehome {
+  background: #CD8C5F; 
+  transition: 0.2s ease-in-out;
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+ }
+  .bt_Rehome a{color: #fff; text-decoration:none;}
+  
+ .bt_Rehome:hover{
+  background: #fff;
+  box-shadow: 2 4px 4px rgba(0, 0, 0, 0.2);
+ }
+ .bt_Rehome:hover a {
+  color: #CD8C5F;
+}
+
+.How_to_help_selector{
+  border: none;
+}
+
+/* Profile Dropdown */
+.profile-menu {
+  position: relative;
+  display: inline-block;
+}
+
+.profile-icon {
+  width: 40px;
+  margin-left: 10px;
+  height: 50px;
+  border-radius: 50%;
+  display: flex;  
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 18px;
+}
+
+.dropdown-box {
+  display: none;
+  position: absolute;
+  top: 46px;
+  right: 0;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+  width: 260px;
+  z-index: 100;
+  overflow: hidden;
+}
+
+.dropdown-header {
+  padding: 12px;
+  border-bottom: 1px solid #eee;
+  text-align: left;
+}
+
+.dropdown-header strong {
+  display: block;
+  font-size: 14px;
+}
+
+.dropdown-header small {
+  font-size: 12px;
+  color: #666;
+}
+
+.dropdown-box a {
+  display: block;
+  padding: 12px;
+  font-size: 14px;
+  text-decoration: none;
+  color: #333;
+  border-bottom: 1px solid #eee;
+}
+
+.dropdown-box a span {
+  display: block;
+  font-size: 12px;
+  color: #777;
+  margin-top: 4px;
+}
+
+.dropdown-box a:hover {
+  background: #f9f6f0;
+}
+
+.dropdown-box .logout {
+  display: block;
+  width: 100%;
+  text-align: center;
+  padding: 12px;
+  border: none;
+  background: none;
+  font-size: 14px;
+  font-weight: bold;
+  color: #e06d33;
+  cursor: pointer;
+}
+
+.dropdown-box .logout:hover {
+  background: #f9f6f0;
+}
+
+    /* Flex layout for header to space elements properly */
+    header .container {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 30px;
+    }
+
+    /* Profile Dropdown Styling */
+    .profile-menu {
+      margin-left: 20px;
+      margin-right: 15px;
+      display: flex;
+      align-items: center;
+      position: relative;
+    }
+
+    .profile-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      color: #CD8C5F;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 35px;
+      margin-left: 10px;
+      transition: background 0.2s ease;
+    }
+    
+    .dropdown-box {
+      display: none;
+      position: absolute;
+      top: 46px;
+      right: 0;
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+      width: 260px;
+      z-index: 1;
+      overflow: hidden;
+    }
+
+    .dropdown-header {
+      padding: 12px;
+      border-bottom: 1px solid #eee;
+      text-align: left;
+    }
+
+    .dropdown-header strong {
+      display: block;
+      font-size: 14px;
+    }
+
+    .dropdown-header small {
+      font-size: 12px;
+      color: #666;
+    }
+
+    .dropdown-box a {
+      display: block;
+      padding: 12px;
+      font-size: 14px;
+      text-decoration: none;
+      color: #333;
+      border-bottom: 1px solid #eee;
+    }
+
+    .dropdown-box a span {
+      display: block;
+      font-size: 12px;
+      color: #777;
+      margin-top: 4px;
+    }
+
+    .dropdown-box a:hover {
+      background: #f9f6f0;
+    }
+
+    .dropdown-box .logout {
+      display: block;
+      width: 100%;
+      text-align: center;
+      padding: 12px;
+      border: none;
+      background: none;
+      font-size: 14px;
+      font-weight: bold;
+      color: #e06d33;
+      cursor: pointer;
+    }
+
+    .dropdown-box .logout:hover {
+      background: #f9f6f0;
+    }
+
+    /* Popup Overlay for Logout Confirmation */
+    .popup-overlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.5);
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+    }
+
+    .popup {
+      background: #fff;
+      padding: 20px;
+      border-radius: 8px;
+      text-align: center;
+      width: 320px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+
+    .popup h3 {
+      margin: 0 0 12px;
+      font-size: 16px;
+      font-weight: normal;
+      color: #333;
+    }
+
+    .popup button {
+      margin: 8px;
+      padding: 8px 16px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: normal;
+    }
+
+    .popup .confirm {
+     background: #cd8c5f;
+        border: none;
+        color: white;
+        padding: 8px 24px;
+        border-radius: 5px;
+        cursor: pointer;   
+    }
+
+    .popup .cancel {
+       background: #ccc;
+        border: none;
+        padding: 8px 14px;
+        border-radius: 5px;
+        cursor: pointer;
+    }
+    

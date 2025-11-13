@@ -1,18 +1,39 @@
 <?php
 session_start();
 
-// Handle logout
+// ===========================================
+// ✅ MODIFIED: Check for user login or guest access
+// ===========================================
+
+// Handle logout (clears all session data, including guest status)
 if (isset($_POST['logout'])) {
     session_destroy();
     header("Location: ../HomeFile/Homepage.php");
     exit();
 }
 
-// Check if user is logged in
+// Check if user is logged in or is a guest
 $isLoggedIn = isset($_SESSION['user_id']);
-$username = $isLoggedIn ? htmlspecialchars($_SESSION['username']) : '';
-$email = $isLoggedIn && isset($_SESSION['email']) ? htmlspecialchars($_SESSION['email']) : '';
-$role = $isLoggedIn && isset($_SESSION['role']) ? $_SESSION['role'] : '';
+$isGuest = isset($_SESSION['is_guest']) && $_SESSION['is_guest']; 
+
+$isSessionActive = $isLoggedIn || $isGuest; // If a user or a guest session is active
+
+$username = '';
+$email = '';
+$role = '';
+
+if ($isLoggedIn) {
+    $username = htmlspecialchars($_SESSION['username']);
+    $email = isset($_SESSION['email']) ? htmlspecialchars($_SESSION['email']) : '';
+    $role = isset($_SESSION['role']) ? $_SESSION['role'] : '';
+} elseif ($isGuest) {
+    // Guest details
+    $username = 'Guest User';
+    $email = 'guest@reram.com'; // Dummy email for display
+    $role = 'guest';
+}
+
+// ===========================================
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -50,7 +71,7 @@ $role = $isLoggedIn && isset($_SESSION['role']) ? $_SESSION['role'] : '';
         </ul>
       </nav>
 
-      <?php if ($isLoggedIn): ?>
+      <?php if ($isSessionActive): ?>
         <div class="profile-menu">
           <div class="profile-icon" id="profileIcon"> <i class="fa-solid fa-user-circle"></i></div>
           <div class="dropdown-box" id="dropdownBox">
@@ -65,10 +86,17 @@ $role = $isLoggedIn && isset($_SESSION['role']) ? $_SESSION['role'] : '';
                 <a href="../volunteer-dashboard/volunteer-dashboard.php">View Dashboard<span>Go to Volunteer control panel</span></a>
             <?php elseif ($role === 'caretaker'): ?>
                 <a href="../caretaking_dashboard/main.php">View Dashboard<span>Go to Caretaker control panel</span></a>
+            <?php elseif ($isGuest): ?>
+                <a href="../loginFile/login.php?guest=true">Full Access<span>Register to access all features</span></a>
             <?php else: ?>
                 <a href="../HomeFile/profile.php">View Profile<span>See your public profile</span></a>
             <?php endif; ?>
-            <button type="button" class="logout" id="logoutBtn">Log out</button>
+
+            <?php if (!$isGuest): ?>
+              <button type="button" class="logout" id="logoutBtn">Log out</button>
+            <?php else: ?>
+              <button type="button" class="logout" id="logoutBtn" style="color: none;">Exit Guest Mode</button>
+            <?php endif; ?>
           </div>
         </div>
       <?php else: ?>
@@ -78,7 +106,7 @@ $role = $isLoggedIn && isset($_SESSION['role']) ? $_SESSION['role'] : '';
           </button>
         </div>  
       <?php endif; ?>
-    </div>
+      </div>
 
     <div class="popup-overlay" id="logoutPopup">
       <div class="popup">
@@ -122,14 +150,14 @@ $role = $isLoggedIn && isset($_SESSION['role']) ? $_SESSION['role'] : '';
 
     <footer>
       <div class="container_for_creat_acc">
-        <div class="Create_acc_container" data-aos="fade-up"  data-aos-duration="1500">
-          <div class="cover_Creat_acc_container"></div>
-          <h1 class="Create_title">Create Your Free Account Now</h1>
-          <p class="Create_par">Helping pets find loving homes before they enter the shelter system is the best way to make a difference.</p>
-          <div class="Register_btn">
-            <button class="Rgt_btn"><a class="Rgt_btn_st" href="../loginfile/login.php">Register</a></button>
-          </div>
-        </div>
+    <div class="Create_acc_container" data-aos="fade-up"  data-aos-duration="1500">
+      <div class="cover_Creat_acc_container"></div>
+      <h1 class="Create_title">Create Your Free Account Now</h1>
+      <p class="Create_par">Helping pets find loving homes before they enter the shelter system is the best way to make a difference.</p>
+      <div class="Register_btn">
+        <button class="Rgt_btn"><a class="Rgt_btn_st" href="../loginfile/login.php">Register</a></button>
+      </div>
+    </div>
         <div class="Container_for_information">
             <div class="info_N_Add">
               <img data-aos="fade-right"data-aos-duration="2000" class="Image_logo" src="../img/logo.jpeg" alt="Logo Image">
@@ -150,7 +178,6 @@ $role = $isLoggedIn && isset($_SESSION['role']) ? $_SESSION['role'] : '';
       </div>
     </footer>
   </footer>
-
   <script src="homepage.js"></script>
 </body>
 </html>

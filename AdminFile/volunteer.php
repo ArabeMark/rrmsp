@@ -17,9 +17,11 @@ $dbname = "rrmsp_db"; // ✅ Database name
 
 // Variable to hold submission status ('', 'success', or 'error')
 $submission_status = '';
+$error_message_content = ''; // ✅ Variable for specific error messages
 
 // Check if the form was submitted
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
+// ✅ ADDED $isLoggedIn CHECK
+if ($_SERVER["REQUEST_METHOD"] == "POST" && $isLoggedIn) {
     
     // 1. Establish database connection
     $conn = new mysqli($servername, $db_username, $db_password, $dbname);
@@ -27,6 +29,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     // Check connection
     if ($conn->connect_error) {
         $submission_status = 'error';
+        $error_message_content = "Database connection failed. Please try again later.";
         error_log("Connection failed: " . $conn->connect_error);
     } else {
 
@@ -56,8 +59,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $weekends = in_array('Weekends', $availability) ? 1 : 0;
 
         // 3. Prepare the SQL INSERT statement
-        // NOTE: We exclude 'approved_by' and 'approval_date' as they are set later or must be NULL
-        // submission_date is set using NOW() and approval_status defaults to 'pending'
         $sql = "INSERT INTO volunteer_info (
             first_name, last_name, email, phone_number, birthday, sex, age, street_address, city, province, 
             work, workplace_school, community_service_interest, volunteer_reason, pet_experience, special_skills, 
@@ -79,18 +80,52 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 $submission_status = 'success';
             } else {
                 $submission_status = 'error';
+                $error_message_content = "There was an error submitting your form. Please check your data.";
                 error_log("SQL Execute Error: " . $stmt->error); 
             }
 
             $stmt->close();
         } else {
              $submission_status = 'error';
+             $error_message_content = "An error occurred. Please try again later.";
              error_log("SQL Prepare Error: " . $conn->error);
         }
         $conn->close();
     }
+} elseif ($_SERVER["REQUEST_METHOD"] == "POST" && !$isLoggedIn) { // ✅ Handle non-logged-in submission
+    $submission_status = 'error';
+    $error_message_content = "You must be logged in to submit an application.";
 }
 // --- End Database Connection and Submission Logic ---
+
+// ===========================================
+// Check for user login or guest access
+// ===========================================
+
+// Handle logout (clears all session data, including guest status)
+if (isset($_POST['logout'])) {
+    session_destroy();
+    header("Location: ../HomeFile/Homepage.php");
+    exit();
+}
+
+// Check if user is logged in or is a guest
+// $isLoggedIn is already set at the top
+$isGuest = isset($_SESSION['is_guest']) && $_SESSION['is_guest']; 
+
+$isSessionActive = $isLoggedIn || $isGuest; // If a user or a guest session is active
+
+// $username, $email, $role are already set at the top
+if ($isLoggedIn) {
+    // values already set
+} elseif ($isGuest) {
+    // Guest details
+    $username = 'Guest User';
+    $email = 'guest@reram.com'; // Dummy email for display
+    $role = 'guest';
+}
+
+// ===========================================
 ?>
 
 <!DOCTYPE html>
@@ -294,7 +329,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         background: rgba(0,0,0,0.5);
         justify-content: center;
         align-items: center;
-        z-index: 1000;
+        z-index: 11000; /* ✅ Fixed z-index */
     }
 
     .popup {
@@ -338,6 +373,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         border-radius: 5px;
         cursor: pointer;
     }
+
+    /* ✅ Added styles for login modal */
+    #loginRegisterPopup .popup {
+      width: 340px;
+    }
+
     body {
       font-family: Arial, sans-serif;
       background-color: #e8e1d9;
@@ -623,7 +664,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         </ul>
       </nav>
 
-      <?php if ($isLoggedIn): ?>
+      <?php if ($isSessionActive): ?>
         <div class="profile-menu">
           <div class="profile-icon" id="profileIcon"><i class="fa-solid fa-user-circle"></i></div>
           <div class="dropdown-box" id="dropdownBox">
@@ -633,11 +674,21 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             </div>
             <?php if ($role === 'admin'): ?>
                 <a href="../AdminFile/admin.php">View Dashboard<span>Go to Admin control panel</span></a>
+            <?php elseif ($role === 'volunteer'): ?>
+                <a href="../volunteer-dashboard/volunteer-dashboard.php">View Dashboard<span>Go to Volunteer control panel</span></a>
+            <?php elseif ($role === 'caretaker'): ?>
+                <a href="../caretaking_dashboard/main.php">View Dashboard<span>Go to Caretaker control panel</span></a>
+            <?php elseif ($isGuest): ?>
+                <a href="../loginFile/login.php">Full Access<span>Log in to access all features</span></a>
             <?php else: ?>
                 <a href="../HomeFile/profile.php">View Profile<span>See your public profile</span></a>
             <?php endif; ?>
-
-            <button type="button" class="logout" id="logoutBtn">Log out</button>
+            
+                <?php if (!$isGuest): ?>
+                    <button type="submit" name="logout" class="logout" id="logoutBtn">Log out</button>
+                <?php else: ?>
+                    <button type="submit" name="logout" class="logout" id="logoutBtn" style="color: none;">Exit Guest Mode</button>
+                <?php endif; ?>   
           </div>
         </div>
       <?php else: ?>
@@ -655,32 +706,44 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         <button class="cancel" id="cancelLogout">Cancel</button>
       </div>
     </div>
-  </header>
+
+    <div class="popup-overlay" id="loginRegisterPopup">
+      <div class="popup">
+        <h3 style="font-size: 18px;">Login Required</h3>
+        <p style="margin: 15px 0; font-size: 14px; color: #555;">
+          You must be logged in to submit a volunteer application.
+        </p>
+        <button class="confirm" id="popupLoginBtn" style="width: 120px; margin-right: 10px; font-weight: bold;">Log In</button>
+        <button class="confirm" id="popupRegisterBtn" style="width: 120px; background-color: #a36f46; font-weight: bold;">Register</button>
+        <button class="cancel" id="popupCancelBtn" style="margin-top: 15px; background: none; color: #888; width: 100%; padding: 5px;">Go to Homepage</button>
+      </div>
+    </div>
+    </header>
 
   <div class="form-container">
-    <?php if ($submission_status === 'success'): ?>
+    <?php if ($submission_status === 'success' && $isLoggedIn): // ✅ Show success only if logged in ?>
       <div id="thankYouMessage" style="display: block;">
         <h3>Thank you for submitting your application!</h3>
         <p>Your request has been received, and we will contact you soon for updates. Please wait for further information.</p>
       </div>
       <div id="submittedData">
           <h4>Submitted Details (for demonstration):</h4>
-          <p><b>Applicant Name:</b> <?= $firstName . ' ' . $lastName ?></p>
-          <p><b>Email:</b> <?= $email ?></p>
-          <p><b>Phone Number:</b> <?= $mobileNumber ?></p>
-          <p><b>Birthday:</b> <?= $birthday ?></p>
-          <p><b>Sex:</b> <?= $sex ?></p>
+          <p><b>Applicant Name:</b> <?= htmlspecialchars($firstName) . ' ' . htmlspecialchars($lastName) ?></p>
+          <p><b>Email:</b> <?= htmlspecialchars($email) ?></p>
+          <p><b>Phone Number:</b> <?= htmlspecialchars($mobileNumber) ?></p>
+          <p><b>Birthday:</b> <?= htmlspecialchars($birthday) ?></p>
+          <p><b>Sex:</b> <?= htmlspecialchars($sex) ?></p>
           <p><b>Age:</b> <?= $age ?></p>
-          <p><b>Address:</b> <?= $streetAddress ?></p>
-          <p><b>City:</b> <?= $city ?></p>
-          <p><b>Province / Region:</b> <?= $province ?></p>
-          <p><b>Work:</b> <?= $work ?></p>
-          <p><b>Workplace / School:</b> <?= $workplace ?></p>
-          <p><b>Community Service Interest:</b> <?= $communityServiceInterest ?></p>
-          <p><b>Why Interested in Volunteering:</b> <?= $volunteerReason ?></p>
-          <p><b>Previous Experience with Pets:</b> <?= $petExperience ?></p>
-          <p><b>Special Skills:</b> <?= $specialSkills ?></p>
-          <p><b>How often to Volunteer:</b> <?= $volunteerFrequency ?></p>
+          <p><b>Address:</b> <?= htmlspecialchars($streetAddress) ?></p>
+          <p><b>City:</b> <?= htmlspecialchars($city) ?></p>
+          <p><b>Province / Region:</b> <?= htmlspecialchars($province) ?></p>
+          <p><b>Work:</b> <?= htmlspecialchars($work) ?></p>
+          <p><b>Workplace / School:</b> <?= htmlspecialchars($workplace) ?></p>
+          <p><b>Community Service Interest:</b> <?= htmlspecialchars($communityServiceInterest) ?></p>
+          <p><b>Why Interested in Volunteering:</b> <?= htmlspecialchars($volunteerReason) ?></p>
+          <p><b>Previous Experience with Pets:</b> <?= htmlspecialchars($petExperience) ?></p>
+          <p><b>Special Skills:</b> <?= htmlspecialchars($specialSkills) ?></p>
+          <p><b>How often to Volunteer:</b> <?= htmlspecialchars($volunteerFrequency) ?></p>
           <p><b>When to Volunteer:</b> 
             <?php 
                 $avail_list = [];
@@ -691,17 +754,29 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             ?>
           </p>
       </div>
-    <?php elseif ($submission_status === 'error'): ?>
+    <?php elseif ($submission_status === 'error'): // ✅ Show any error ?>
         <div id="errorMessage" style="display: block;">
           <h3>Submission Error!</h3>
-          <p>There was an error processing your application. Please check your form data or contact support.</p>
+          <p>
+            <?php 
+              if (!empty($error_message_content)) {
+                echo htmlspecialchars($error_message_content);
+              } else {
+                echo "There was an error processing your application. Please check your form data or contact support.";
+              }
+            ?>
+          </p>
         </div>
-        <form id="volunteerForm" method="POST" action="volunteer.php">
+        <?php if ($isLoggedIn): ?>
+            <form id="volunteerForm" method="POST" action="volunteer.php">
+        <?php endif; ?>
     <?php else: ?>
-        <form id="volunteerForm" method="POST" action="volunteer.php">
+        <?php if ($isLoggedIn): ?>
+            <form id="volunteerForm" method="POST" action="volunteer.php">
+        <?php endif; ?>
     <?php endif; ?>
     
-    <?php if ($submission_status !== 'success'): ?>
+    <?php if ($submission_status !== 'success' && $isLoggedIn): // ✅ Only show form if not successful AND logged in ?>
       
       <h2>Volunteer Application Form</h2>
 
@@ -797,6 +872,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
       <button type="submit" class="submit-btn">Submit</button>
     </form>
+    <?php elseif (!$isLoggedIn && $submission_status !== 'error'): // ✅ Show message if not logged in and no error yet ?>
+        <p style="text-align: center; padding: 50px 0; font-size: 16px;">Please log in to access the volunteer application.</p>
     <?php endif; ?>
 
   </div>
@@ -864,6 +941,43 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     if (volunteerForm && thankYouMessage && volunteerForm.getAttribute('method') === 'POST' && thankYouMessage.style.display === 'block') {
         volunteerForm.style.display = 'none';
     }
+
+    // ✅ START: NEW SCRIPT FOR LOGIN MODAL
+    document.addEventListener('DOMContentLoaded', () => {
+        // isLoggedIn variable is already defined above
+
+        if (!isLoggedIn) {
+            // Get the modal elements
+            const loginRegisterPopup = document.getElementById('loginRegisterPopup');
+            const popupLoginBtn = document.getElementById('popupLoginBtn');
+            const popupRegisterBtn = document.getElementById('popupRegisterBtn');
+            const popupCancelBtn = document.getElementById('popupCancelBtn');
+
+            // Show the modal
+            if (loginRegisterPopup) {
+                loginRegisterPopup.style.display = 'flex';
+            }
+
+            // Add button listeners
+            if (popupLoginBtn) {
+                popupLoginBtn.addEventListener('click', () => {
+                    window.location.href = '../loginFile/login.php';
+                });
+            }
+            if (popupRegisterBtn) {
+                popupRegisterBtn.addEventListener('click', () => {
+                    window.location.href = '../loginFile/register-process.php';
+                });
+            }
+            if (popupCancelBtn) {
+                popupCancelBtn.addEventListener('click', () => {
+                    // Redirect to homepage, as they can't use this page
+                    window.location.href = '../HomeFile/Homepage.php';
+                });
+            }
+        }
+    });
+    // ✅ END: NEW SCRIPT
   </script>
   </body>
 </html>

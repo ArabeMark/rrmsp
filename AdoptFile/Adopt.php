@@ -22,7 +22,6 @@ if ($conn->connect_error) {
     $db_error = "We are currently experiencing a system issue. Please try again later.";
 } else {
     // FETCH DATA FOR PET CARDS (Selecting all needed fields)
-    // IMPORTANT: Assuming your Pets table has these columns.
     $pets_data = [];
     $sql_pets = "SELECT PetID, PetName, Species, Breed, Gender, Age, CurrentStatus, IntakeDate, PhotoPath FROM Pets";
     $result_pets = $conn->query($sql_pets);
@@ -30,7 +29,6 @@ if ($conn->connect_error) {
     if ($result_pets && $result_pets->num_rows > 0) {
         while($row = $result_pets->fetch_assoc()) {
             // Placeholders for fields that might be missing in your Pets table
-            // You should replace these with actual column names if they exist.
             $row['PetWeight'] = 'N/A'; // Placeholder
             $row['Location'] = 'Shelter'; // Placeholder
             $row['Description'] = 'A lovely pet awaiting a forever home.'; // Placeholder
@@ -42,6 +40,38 @@ if ($conn->connect_error) {
     $conn->close();
 }
 // --- END DATABASE CONNECTION & DATA FETCH ---
+
+// Handle logout (clears all session data, including guest status)
+if (isset($_POST['logout'])) {
+    session_destroy();
+    // Redirect to a clean homepage after destroying session
+    header("Location: ../HomeFile/Homepage.php"); 
+    exit();
+}
+
+// Check if user is logged in or is a guest
+$isLoggedIn = isset($_SESSION['user_id']);
+$isGuest = isset($_SESSION['is_guest']) && $_SESSION['is_guest']; 
+
+// Use this variable to decide whether to show profile icon or login button
+$isSessionActive = $isLoggedIn || $isGuest; 
+
+$username = '';
+$email = '';
+$role = '';
+
+if ($isLoggedIn) {
+    $username = htmlspecialchars($_SESSION['username']);
+    $email = isset($_SESSION['email']) ? htmlspecialchars($_SESSION['email']) : '';
+    $role = isset($_SESSION['role']) ? $_SESSION['role'] : '';
+} elseif ($isGuest) {
+    // Guest details
+    $username = 'Guest User';
+    $email = 'guest@reram.com'; // Dummy email for display
+    $role = 'guest'; // Set role to 'guest' for menu logic
+}
+
+// ===========================================
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -63,7 +93,8 @@ if ($conn->connect_error) {
       background-color: #E8E1D9;
 
     }
-
+    /* (The rest of your CSS styles remain unchanged...) */
+    
     header{
     position: relative;
     }
@@ -243,7 +274,8 @@ if ($conn->connect_error) {
           background: rgba(0,0,0,0.5);
           justify-content: center;
           align-items: center;
-          z-index: 1000;
+          /* ✅ THIS IS THE FIX YOU REQUESTED */
+          z-index: 11000; 
         }
 
         .popup {
@@ -286,6 +318,14 @@ if ($conn->connect_error) {
             padding: 8px 14px;
             border-radius: 5px;
             cursor: pointer;
+        }
+        
+        /* Styles for the new Login/Register modal */
+        #loginRegisterPopup .popup {
+          width: 340px;
+        }
+        #loginRegisterPopup .cancel {
+          font-weight: normal;
         }
         
         
@@ -363,19 +403,6 @@ if ($conn->connect_error) {
           box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
         }
 
-        .pet-card h3 {
-          font-size: 16px;
-          font-weight: bold;
-          margin: 10px 0 5px;
-          color: #504139;
-        }
-
-        .pet-card p {
-          color: #444;
-          font-size: 14px;
-          margin: 0 0 10px;
-        }
-
         .details-panel {
           position: fixed;
           top: 200px;
@@ -386,7 +413,7 @@ if ($conn->connect_error) {
           border-radius: 20px;
           box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
           padding: 20px;
-          z-index: 10000;
+          z-index: 10000; /* This is why the modal needed a higher z-index */
           display: none;
           flex-direction: row;
           gap: 30px;
@@ -475,7 +502,7 @@ if ($conn->connect_error) {
           justify-content: center;
           backdrop-filter: blur(5px);
           background: rgba(255, 255, 255, 0.3);
-          z-index: 9000;
+          z-index: 9000; /* This is behind the details panel */
           display: none ;
         }
 
@@ -588,9 +615,8 @@ if ($conn->connect_error) {
     /* End of Adopt.css combined content */
   </style>
 </head>
-  
 <body>
-      <header>
+    <header>
     <div class="container">
       <div class="container_logo">
         <img class="Logo_img" src="../img/logo.jpeg" alt="Supremo ForBabies logo">
@@ -612,7 +638,7 @@ if ($conn->connect_error) {
           <li><a href="../contact/contact.php">Contact</a></li>
         </ul>
       </nav>
-      <?php if ($isLoggedIn): ?>
+      <?php if ($isSessionActive): ?>
         <div class="profile-menu">
           <div class="profile-icon" id="profileIcon"><i class="fa-solid fa-user-circle"></i></div>
           <div class="dropdown-box" id="dropdownBox">
@@ -621,13 +647,23 @@ if ($conn->connect_error) {
               <small><?= $email ?></small>
             </div>
 
-              <?php if ($role === 'admin'): ?>
-                  <a href="../AdminFile/admin.php">View Dashboard<span>Go to Admin control panel</span></a>
-              <?php else: ?>
-                  <a href="../HomeFile/profile.php">View Profile<span>See your public profile</span></a>
-              <?php endif; ?>
+            <?php if ($role === 'admin'): ?>
+                <a href="../AdminFile/admin.php">View Dashboard<span>Go to Admin control panel</span></a>
+            <?php elseif ($role === 'volunteer'): ?>
+                <a href="../volunteer-dashboard/volunteer-dashboard.php">View Dashboard<span>Go to Volunteer control panel</span></a>
+            <?php elseif ($role === 'caretaker'): ?>
+                <a href="../caretaking_dashboard/main.php">View Dashboard<span>Go to Caretaker control panel</span></a>
+            <?php elseif ($isGuest): ?>
+                <a href="../loginFile/login.php?guest=true">Full Access<span>Register to access all features</span></a> 
+            <?php else: ?>
+                <a href="../HomeFile/profile.php">View Profile<span>See your public profile</span></a>
+            <?php endif; ?>
 
-            <button type="button" class="logout" id="logoutBtn">Log out</button>
+            <?php if (!$isGuest): ?>
+                    <button type="submit" name="logout" class="logout" id="logoutBtn">Log out</button>
+                <?php else: ?>
+                    <button type="submit" name="logout" class="logout" id="logoutBtn" style="color: none;">Exit Guest Mode</button>
+                <?php endif; ?>
           </div>
         </div>
       <?php else: ?>
@@ -644,6 +680,19 @@ if ($conn->connect_error) {
       <button class="cancel" id="cancelLogout">Cancel</button>
     </div>
   </div>
+
+  <div class="popup-overlay" id="loginRegisterPopup">
+    <div class="popup">
+      <h3 style="font-size: 18px;">Login Required</h3>
+      <p style="margin: 15px 0; font-size: 14px; color: #555;">
+        You must be logged in to apply for adoption. Please log in or create an account.
+      </p>
+      <button class="confirm" id="popupLoginBtn" style="width: 120px; margin-right: 10px; font-weight: bold;">Log In</button>
+      <button class="confirm" id="popupRegisterBtn" style="width: 120px; background-color: #a36f46; font-weight: bold;">Register</button>
+      <button class="cancel" id="popupCancelBtn" style="margin-top: 15px; background: none; color: #888; width: 100%; padding: 5px;">Cancel</button>
+    </div>
+  </div>
+
   </header>
     
   <div class="search-box">
@@ -671,22 +720,9 @@ if ($conn->connect_error) {
         $db_image_path = htmlspecialchars($pet['PhotoPath']); 
         
         // --- IMAGE PATH FIX: CORRECTED FOR 'img/' FOLDER ---
-        
-        // 1. Extract only the filename (e.g., 'dog.jpg' from 'uploads/dog.jpg')
         $image_filename = basename($db_image_path); 
-        
-        // 2. Construct the correct relative path to the 'img' folder
-        // Adopt.php is in 'adoptfile/', images are in 'img/' which is in the parent directory '../'
         $image_src = "../img/" . $image_filename; 
 
-        // 3. Optional: Add a default image check for robustness
-        // Note: For this to work, you need to ensure an image with the exact filename 
-        // exists in the ../img/ folder, or provide a default fallback image.
-        // For simplicity, we'll rely on the path being correct relative to your folder structure.
-        // If the path in the database is already correct (e.g., '../img/dog.jpg'), use it directly.
-        // For this example, we keep the logic from animal.php's card display for consistency.
-        
-        // If '../img/default_paw.png' doesn't exist, remove this section:
         if (!file_exists($image_src) || is_dir($image_src)) {
             $image_src = '../img/default_paw.png'; // Fallback
         }
@@ -696,7 +732,7 @@ if ($conn->connect_error) {
         $isAdoptable = ($pet['CurrentStatus'] === 'Available for Adoption') ? 'yes' : 'no';
     ?>
         <div class="pet-card" 
-            data-category="<?= $category ?>" 
+            data-pet-id="<?= $pet['PetID'] ?>" data-category="<?= $category ?>" 
             data-name="<?= $name ?>" 
             data-breed="<?= $breed ?>" 
             data-gender="<?= $gender ?>" 
@@ -740,10 +776,11 @@ if ($conn->connect_error) {
       <p><strong>Location:</strong> <span id="detailsLocation"></span></p>
       <p><strong>Intake Date:</strong> <span id="detailsIntake"></span></p>
       <p id="detailsDescription"></p>
-      <div id="adoptionStatusContainer">
-        </div>
       
-    </div>
+      <div id="adoptionStatusContainer">
+          </div>
+      
+      </div>
   </div>
   </div>
   </div>
@@ -764,6 +801,16 @@ if ($conn->connect_error) {
   const detailsIntake = document.getElementById('detailsIntake');
   const detailsDescription = document.getElementById('detailsDescription');
   const adoptionStatusContainer = document.getElementById('adoptionStatusContainer'); 
+  
+  // Variables for the new Login/Register Modal
+  const loginRegisterPopup = document.getElementById('loginRegisterPopup');
+  const popupLoginBtn = document.getElementById('popupLoginBtn');
+  const popupRegisterBtn = document.getElementById('popupRegisterBtn');
+  const popupCancelBtn = document.getElementById('popupCancelBtn');
+
+
+  // PHP variable embedded in JS to check login status
+  const isLoggedIn = <?= $isLoggedIn ? 'true' : 'false' ?>;
 
   petCards.forEach(card => {
     card.addEventListener('click', () => {
@@ -775,17 +822,41 @@ if ($conn->connect_error) {
       detailsName.textContent = card.dataset.name;
       detailsBreed.textContent = card.dataset.breed;
       detailsGender.textContent = card.dataset.gender;
-      detailsWeight.textContent = card.dataset.weight; // Added missing weight population
+      detailsWeight.textContent = card.dataset.weight; 
       detailsAge.textContent = card.dataset.age;
       detailsLocation.textContent = card.dataset.location;
       detailsIntake.textContent = card.dataset.intake;
       detailsDescription.textContent = card.dataset.description;
 
       const isAdoptable = card.dataset.adoptable === 'yes';
+      const petId = card.dataset.petId; 
       
       if (isAdoptable) {
-        // Link must be relative to Adopt.php location, so 'apply.php' should be in the same folder
-        adoptionStatusContainer.innerHTML = '<a href="apply.php" class="apply-btn">Apply to Adopt</a>';
+        let adoptLinkHtml = '';
+        
+        // Check login status before showing the button
+        if (isLoggedIn) {
+            // Logged In: Direct link to apply.php with PetID
+            adoptLinkHtml = `<a href="apply.php?pet_id=${petId}" class="apply-btn">Apply to Adopt</a>`;
+        } else {
+            // Guest/Logged Out: Button to trigger JS function
+            adoptLinkHtml = `<a href="#" class="apply-btn" id="guestApplyBtn">Apply to Adopt</a>`; 
+        }
+        adoptionStatusContainer.innerHTML = adoptLinkHtml;
+        
+        // Add event listener for Guest/Logged Out users
+        if (!isLoggedIn) {
+            const guestApplyBtn = document.getElementById('guestApplyBtn');
+            if (guestApplyBtn) {
+                guestApplyBtn.addEventListener('click', (e) => {
+                    e.preventDefault(); // Stop page from jumping
+                    
+                    // Show the Login/Register modal
+                    loginRegisterPopup.style.display = 'flex'; 
+                });
+            }
+        }
+        
       } else {
         adoptionStatusContainer.innerHTML = '<p style="color: #cd8c5f; font-weight: bold; margin-top: 40px; text-align: left;">This pet is currently not available for adoption.</p>';
       }
@@ -798,15 +869,28 @@ if ($conn->connect_error) {
     overlay.style.display = 'none';
   });
 
+  // Event listeners for the new Login/Register modal buttons
+  if(loginRegisterPopup) {
+      popupLoginBtn.addEventListener('click', () => {
+          window.location.href = '../loginFile/login.php';
+      });
+      popupRegisterBtn.addEventListener('click', () => {
+          // Assuming register.php is in the same folder as login.php
+          window.location.href = '../loginFile/register-process.php'; 
+      });
+      popupCancelBtn.addEventListener('click', () => {
+          loginRegisterPopup.style.display = 'none';
+      });
+  }
+
   // Redirect based on role
       function goToDashboard() {
-        // The role variable is now a PHP embedded string
         const userRole = "<?= $role ?>";
 
         if (userRole === "admin") {
           window.location.href = "../AdminFile/admin.php";
         } else if (userRole === "volunteer") {
-          window.location.href = "../VolunteerDashboard/volunteer_dashboard.php";
+          window.location.href = "../volunteer-dashboard/volunteer-dashboard.php";
         } else {
           // If not logged in, go to homepage
           window.location.href = "../HomeFile/Homepage.php";
@@ -835,8 +919,6 @@ if ($conn->connect_error) {
   if (confirmLogout) confirmLogout.addEventListener('click', () => window.location.href = "../loginFile/logout.php");
   if (cancelLogout) cancelLogout.addEventListener('click', () => logoutPopup.style.display = 'none');
   
-  // The original '}' at the end of Adopt.js was likely an error/mismatch, removed it.
-
   // --- FILTER BY CATEGORY (from script block in Adopt.php) ---
   const categorySelect = document.getElementById('categorySelect');
 
@@ -865,6 +947,6 @@ if ($conn->connect_error) {
           window.location.href = value;
       }
   }
-  // --- End of combined script content ---
+  
 </script>
 </html>

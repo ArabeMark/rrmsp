@@ -1,4 +1,64 @@
 <?php
+// ✅ This must be at the VERY top
+session_start();
+
+// --- START: PHPMailer Configuration ---
+// Import PHPMailer classes into the global namespace
+use PHPMailer\PHPMailer\PHPMailer;
+use PHPMailer\PHPMailer\Exception;
+
+// ✅ Make sure these paths are correct based on Step 1
+require 'PHPMailer/src/Exception.php';
+require 'PHPMailer/src/PHPMailer.php';
+require 'PHPMailer/src/SMTP.php';
+
+/**
+ * Reusable function to send an email.
+ *
+ * @param string $toEmail The recipient's email address.
+ * @param string $toName The recipient's name.
+ * @param string $subject The subject line of the email.
+ * @param string $body The HTML or text content of the email.
+ * @return bool true if sent, false if error.
+ */
+function sendEmail($toEmail, $toName, $subject, $body) {
+    $mail = new PHPMailer(true); // Passing `true` enables exceptions
+
+    try {
+        // --- Server settings ---
+        $mail->isSMTP();
+        $mail->Host       = 'smtp.gmail.com';     // Set the SMTP server to send through
+        $mail->SMTPAuth   = true;                 // Enable SMTP authentication
+        
+        // ✅ START YOUR EDITS HERE (FROM STEP 1)
+        $mail->Username   = 'furbabiessupremove21@gmail.com'; // This is your email
+        $mail->Password   = 'qrnn exiv aqhq oklo'; // ✅ THIS IS YOUR PASSWORD
+        // ✅ END YOUR EDITS HERE
+
+        $mail->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS; // Enable implicit TLS encryption
+        $mail->Port       = 465;                  // TCP port to connect to
+
+        // --- Recipients ---
+        $mail->setFrom('supremofurbabies00@gmail.com', 'Supremo Furbabies Rescue'); // ✅ Set your "From" Name
+        $mail->addAddress($toEmail, $toName);     // Add a recipient
+
+        // --- Content ---
+        $mail->isHTML(true);                      // Set email format to HTML
+        $mail->Subject = $subject;
+        $mail->Body    = $body;
+        $mail->AltBody = strip_tags($body); // For non-HTML mail clients
+
+        $mail->send();
+        return true;
+    } catch (Exception $e) {
+        // Log the error
+        error_log("Message could not be sent. Mailer Error: {$mail->ErrorInfo}");
+        return false;
+    }
+}
+// --- END: PHPMailer Configuration ---
+
+
 // 1. DATABASE CONNECTION DETAILS (Standard XAMPP)
 $servername = "localhost";
 $username = "root"; 
@@ -10,23 +70,19 @@ $conn = new mysqli($servername, $username, $password, $dbname);
 
 // Check connection
 if ($conn->connect_error) {
-    // MODIFIED: Check if this is an AJAX request
     if (isset($_POST['action'])) {
         header('Content-Type: application/json');
-        // Return a JSON error message to the JavaScript caller
         echo json_encode(['success' => false, 'message' => 'Database connection failed: ' . $conn->connect_error]);
-        exit; // Stop script execution immediately
+        exit;
     } else {
-        // Normal page load, use die()
         die("Connection failed: " . $conn->connect_error);
     }
 }
 
-// --- ADDED: Handle AJAX request for single application details (Uses DB structure from image) ---
+// --- ADDED: Handle AJAX request for single application details (Rehoming) ---
 if (isset($_POST['action']) && $_POST['action'] == 'fetch_application_details' && isset($_POST['application_id'])) {
     $applicationId = $conn->real_escape_string($_POST['application_id']);
     
-    // Select all columns from the table structure shown in your image
     $sql_detail = "
         SELECT 
             ApplicationID, ApplicantName, Email, MobileNumber, SubmissionDate, Status, PetType, PetBreed, 
@@ -41,27 +97,21 @@ if (isset($_POST['action']) && $_POST['action'] == 'fetch_application_details' &
     
     if ($result_detail && $result_detail->num_rows > 0) {
         $details = $result_detail->fetch_assoc();
-        
-        // Return JSON success response
         header('Content-Type: application/json');
         echo json_encode(['success' => true, 'data' => $details]);
-        exit; // Terminate script after AJAX response
+        exit;
     } else {
-        // Return JSON error response
         header('Content-Type: application/json');
         echo json_encode(['success' => false, 'message' => 'Application not found or database error.']);
-        exit; // Terminate script after AJAX response
+        exit;
     }
 }
 // -------------------------------------------------------------------------------------------------
 
 // --- NEWLY ADDED: Handle AJAX request for single ADOPTION application details ---
-// *** MAJOR FIX 1: This query now selects * (all) columns from AdoptionApplications ***
-// This avoids "Unknown Column" errors for fields like Street, PetType, etc., which don't exist in your .sql file.
 if (isset($_POST['action']) && $_POST['action'] == 'fetch_adoption_details' && isset($_POST['adoption_id'])) {
     $adoptionId = $conn->real_escape_string($_POST['adoption_id']);
     
-    // Use SELECT * to get all available columns from the table defined in your adoptionapplications.sql
     $sql_detail = "
         SELECT *
         FROM AdoptionApplications
@@ -72,110 +122,317 @@ if (isset($_POST['action']) && $_POST['action'] == 'fetch_adoption_details' && i
     
     if ($result_detail && $result_detail->num_rows > 0) {
         $details = $result_detail->fetch_assoc();
-        // Concatenate name for easier display in JS
         $details['ApplicantName'] = $details['ApplicantFirstName'] . ' ' . $details['ApplicantLastName'];
         
-        // Return JSON success response
         header('Content-Type: application/json');
         echo json_encode(['success' => true, 'data' => $details]);
-        exit; // Terminate script after AJAX response
+        exit;
     } else {
-        // Return JSON error response
         header('Content-Type: application/json');
         echo json_encode(['success' => false, 'message' => 'Adoption Application not found or database error: ' . $conn->error]);
-        exit; // Terminate script after AJAX response
+        exit;
     }
 }
 // -------------------------------------------------------------------------------------------------
 
 
-// --- NEWLY ADDED: Handle AJAX request for REHOMING status update ---
+// --- ✅ MODIFIED: Handle AJAX request for REHOMING status update (with Email) ---
 if (isset($_POST['action']) && $_POST['action'] == 'update_application_status' && isset($_POST['application_id']) && isset($_POST['new_status'])) {
     $applicationId = (int)$_POST['application_id'];
     $newStatus = $conn->real_escape_string($_POST['new_status']);
-    
-    // Ensure the status is one of the valid options (security check)
+    $applicantEmail = '';
+    $applicantName = '';
+    $emailMessage = '';
+
     if (in_array($newStatus, ['Approved', 'Rejected'])) {
-        $sql_update = "
-            UPDATE RehomingApplications
-            SET Status = ?
-            WHERE ApplicationID = ?
-        ";
         
+        // --- First, get the applicant's email and name ---
+        $sql_select_user = "SELECT Email, ApplicantName FROM RehomingApplications WHERE ApplicationID = ?";
+        $stmt_select = $conn->prepare($sql_select_user);
+        
+        if (!$stmt_select) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Failed to prepare user select statement: ' . $conn->error]);
+            $conn->close();
+            exit;
+        }
+        
+        $stmt_select->bind_param("i", $applicationId);
+        $stmt_select->execute();
+        $result_user = $stmt_select->get_result();
+        
+        if ($result_user->num_rows > 0) {
+            $user_data = $result_user->fetch_assoc();
+            $applicantEmail = $user_data['Email'];
+            $applicantName = $user_data['ApplicantName'];
+        } else {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Application ID not found.']);
+            $stmt_select->close();
+            $conn->close();
+            exit;
+        }
+        $stmt_select->close();
+        // --- END: Get user info ---
+
+        // Now, update the database
+        $sql_update = "UPDATE RehomingApplications SET Status = ? WHERE ApplicationID = ?";
         $stmt = $conn->prepare($sql_update);
+        
         if ($stmt) {
             $stmt->bind_param("si", $newStatus, $applicationId);
             if ($stmt->execute()) {
+                // --- Send email after successful update ---
+                if (!empty($applicantEmail)) {
+                    $subject = '';
+                    $body = '';
+
+                    if ($newStatus == 'Approved') {
+                        $subject = 'Your Rehoming Application is Approved!';
+                        $body    = "Dear " . htmlspecialchars($applicantName) . ",<br><br>We are pleased to inform you that your rehoming application has been **Approved**.<br><br>Please be ready for the 2nd screening. We will contact you anytime soon for the next steps.<br><br>Thank you,<br>Supremo Furbabies Rescue";
+                    } else if ($newStatus == 'Rejected') {
+                        $subject = 'Your Rehoming Application Status';
+                        $body    = "Dear " . htmlspecialchars($applicantName) . ",<br><br>After careful review, we regret to inform you that your rehoming application has been **Rejected**.<br><br>We wish you the best.<br><br>Sincerely,<br>Supremo Furbabies Rescue";
+                    }
+
+                    if (sendEmail($applicantEmail, $applicantName, $subject, $body)) {
+                        $emailMessage = ' and email notification was sent.';
+                    } else {
+                        $emailMessage = ' but the email notification FAILED to send. Please check server logs.';
+                    }
+                }
+                // --- END: Send email ---
+
                 header('Content-Type: application/json');
-                echo json_encode(['success' => true, 'message' => 'Status updated successfully.']);
-                $stmt->close();
-                $conn->close();
-                exit; 
+                echo json_encode(['success' => true, 'message' => 'Status updated successfully' . $emailMessage]);
+                
             } else {
                 header('Content-Type: application/json');
                 echo json_encode(['success' => false, 'message' => 'Failed to execute update: ' . $stmt->error]);
-                $stmt->close();
-                $conn->close();
-                exit; 
             }
+            $stmt->close();
         } else {
             header('Content-Type: application/json');
             echo json_encode(['success' => false, 'message' => 'Failed to prepare statement: ' . $conn->error]);
-            $conn->close();
-            exit; 
         }
+        
     } else {
         header('Content-Type: application/json');
         echo json_encode(['success' => false, 'message' => 'Invalid status provided.']);
-        $conn->close();
-        exit;
     }
+    $conn->close();
+    exit;
 }
 // -----------------------------------------------------------------------------
 
-// --- *** NEW ***: Handle AJAX request for ADOPTION status update ---
+// --- ✅ MODIFIED: Handle AJAX request for ADOPTION status update (with Email) ---
 if (isset($_POST['action']) && $_POST['action'] == 'update_adoption_status' && isset($_POST['adoption_id']) && isset($_POST['new_status'])) {
     $adoptionId = (int)$_POST['adoption_id'];
     $newStatus = $conn->real_escape_string($_POST['new_status']);
-    
-    // Ensure the status is one of the valid options
+    $applicantEmail = '';
+    $applicantName = '';
+    $emailMessage = '';
+
     if (in_array($newStatus, ['Approved', 'Rejected'])) {
-        $sql_update = "
-            UPDATE AdoptionApplications
-            SET Status = ?
-            WHERE AdoptionAppID = ?
-        ";
         
+        // --- First, get the applicant's email and name ---
+        $sql_select_user = "SELECT Email, ApplicantFirstName, ApplicantLastName FROM AdoptionApplications WHERE AdoptionAppID = ?";
+        $stmt_select = $conn->prepare($sql_select_user);
+        
+        if (!$stmt_select) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Failed to prepare user select statement: ' . $conn->error]);
+            $conn->close();
+            exit;
+        }
+        
+        $stmt_select->bind_param("i", $adoptionId);
+        $stmt_select->execute();
+        $result_user = $stmt_select->get_result();
+        
+        if ($result_user->num_rows > 0) {
+            $user_data = $result_user->fetch_assoc();
+            $applicantEmail = $user_data['Email'];
+            $applicantName = $user_data['ApplicantFirstName'] . ' ' . $user_data['ApplicantLastName'];
+        } else {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Adoption Application ID not found.']);
+            $stmt_select->close();
+            $conn->close();
+            exit;
+        }
+        $stmt_select->close();
+        // --- END: Get user info ---
+        
+        // Now, update the database
+        $sql_update = "UPDATE AdoptionApplications SET Status = ? WHERE AdoptionAppID = ?";
         $stmt = $conn->prepare($sql_update);
+        
         if ($stmt) {
-            $stmt->bind_param("si", $newStatus, $adoptionId);
+            $stmt->bind_param("si", $newStatus, $adoptionId); // Flipped order from your original file, 's' then 'i'
             if ($stmt->execute()) {
+                
+                // --- Send email after successful update ---
+                if (!empty($applicantEmail)) {
+                    $subject = '';
+                    $body = '';
+
+                    if ($newStatus == 'Approved') {
+                        $subject = 'Your Adoption Application is Approved!';
+                        $body    = "Dear " . htmlspecialchars($applicantName) . ",<br><br>We are pleased to inform you that your adoption application has been **Approved**.<br><br>Please be ready for the 2nd screening. We will contact you anytime soon for the next steps.<br><br>Thank you,<br>Supremo Furbabies Rescue";
+                    } else if ($newStatus == 'Rejected') {
+                        $subject = 'Your Adoption Application Status';
+                        $body    = "Dear " . htmlspecialchars($applicantName) . ",<br><br>After careful review, we regret to inform you that your adoption application has been **Rejected**.<br><br>We wish you the best.<br><br>Sincerely,<br>Supremo Furbabies Rescue";
+                    }
+
+                    if (sendEmail($applicantEmail, $applicantName, $subject, $body)) {
+                        $emailMessage = ' and email notification was sent.';
+                    } else {
+                        $emailMessage = ' but the email notification FAILED to send. Please check server logs.';
+                    }
+                }
+                // --- END: Send email ---
+
                 header('Content-Type: application/json');
-                echo json_encode(['success' => true, 'message' => 'Adoption status updated successfully.']);
-                $stmt->close();
-                $conn->close();
-                exit; 
+                echo json_encode(['success' => true, 'message' => 'Adoption status updated successfully' . $emailMessage]);
+                
             } else {
                 header('Content-Type: application/json');
                 echo json_encode(['success' => false, 'message' => 'Failed to execute update: ' . $stmt->error]);
-                $stmt->close();
-                $conn->close();
-                exit; 
             }
+            $stmt->close();
         } else {
             header('Content-Type: application/json');
             echo json_encode(['success' => false, 'message' => 'Failed to prepare statement: ' . $conn->error]);
-            $conn->close();
-            exit; 
         }
+        
     } else {
         header('Content-Type: application/json');
         echo json_encode(['success' => false, 'message' => 'Invalid status provided.']);
-        $conn->close();
-        exit;
     }
+    $conn->close();
+    exit;
 }
 // -----------------------------------------------------------------------------
+
+// --- *** FIXED PHP BLOCK: Handle AJAX request for saving a new record (Rehomed, Daily, or Sustento) *** ---
+if (isset($_POST['action']) && $_POST['action'] == 'save_new_record' && isset($_POST['addType'])) {
+    $addType = $_POST['addType'];
+    $success = false;
+    $message = '';
+    
+    if ($conn->connect_error) {
+        header('Content-Type: application/json');
+        echo json_encode(['success' => false, 'message' => 'Database connection failed before save: ' . $conn->connect_error]);
+        exit;
+    }
+
+    if ($addType === 'daily') {
+        // DailyCaretaking INSERT logic
+        $petKey = (int)$_POST['petKey'];
+        // All fields from the form
+        $caretaker = $conn->real_escape_string($_POST['caretaker']);
+        $feeding = $conn->real_escape_string($_POST['feeding']);
+        $exercise = $conn->real_escape_string($_POST['exercise']);
+        $medical = $conn->real_escape_string($_POST['medical']);
+        $hygiene = $conn->real_escape_string($_POST['hygiene']);
+        $behavior = $conn->real_escape_string($_POST['behavior']);
+        $datePickup = $conn->real_escape_string($_POST['datePickup']);
+        $dateUpdated = $conn->real_escape_string($_POST['dateUpdated']);
+        $status = $conn->real_escape_string($_POST['status']);
+        
+        $sql_insert = "
+            INSERT INTO DailyCaretaking 
+            (PetKey, CaretakerAssigned, FeedingSchedule, ExerciseSchedule, MedicalNeeds, Hygiene, BehaviorNotes, DateofPickup, DateUpdated, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ";
+        
+        $stmt = $conn->prepare($sql_insert);
+        if ($stmt) {
+            // "i" for integer (PetKey), followed by "s" for strings (9)
+            $stmt->bind_param("isssssssss", $petKey, $caretaker, $feeding, $exercise, $medical, $hygiene, $behavior, $datePickup, $dateUpdated, $status);
+            
+            if ($stmt->execute()) {
+                $success = true;
+                // Malinaw na success message
+                $message = "New Daily Care Record for PetKey #{$petKey} saved successfully. Nag-rerefresh na ang page.";
+            } else {
+                // *** CRITICAL FIX: Detailed MySQL Error for debugging ***
+                $message = 'ERROR: Daily Care Record failed to insert. Paki-check ang PetKey at lahat ng required fields. MySQL Error: ' . $stmt->error;
+            }
+            $stmt->close();
+        } else {
+            $message = 'Failed to prepare statement for Daily Care: ' . $conn->error;
+        }
+
+    } elseif ($addType === 'rehomed') {
+        // RehomedPets INSERT logic
+        $petKey = (int)$_POST['petKey'];
+        $dateRehomed = $conn->real_escape_string($_POST['dateRehomed']);
+        $adopterName = $conn->real_escape_string($_POST['adopterName']);
+        $notes = $conn->real_escape_string($_POST['notes']);
+
+        $sql_insert = "
+            INSERT INTO RehomedPets 
+            (PetKey, DateRehomed, AdopterName, Notes)
+            VALUES (?, ?, ?, ?)
+        ";
+        
+        $stmt = $conn->prepare($sql_insert);
+        if ($stmt) {
+            $stmt->bind_param("isss", $petKey, $dateRehomed, $adopterName, $notes);
+            
+            if ($stmt->execute()) {
+                $success = true;
+                $message = "New Rehomed Pet Record for PetKey #{$petKey} saved successfully.";
+            } else {
+                $message = 'Failed to execute insert: ' . $stmt->error;
+            }
+            $stmt->close();
+        } else {
+            $message = 'Failed to prepare statement for Rehomed Pets: ' . $conn->error;
+        }
+
+    } elseif ($addType === 'sustento') {
+        // OwnerSupport INSERT logic
+        $petKey = (int)$_POST['petKey'];
+        $ownerName = $conn->real_escape_string($_POST['ownerName']);
+        $supportType = $conn->real_escape_string($_POST['supportType']);
+        $quantity = $conn->real_escape_string($_POST['quantity']);
+        $dateSupport = $conn->real_escape_string($_POST['dateSupport']);
+        $remarks = $conn->real_escape_string($_POST['remarks']);
+
+        $sql_insert = "
+            INSERT INTO OwnerSupport 
+            (PetKey, OwnerNameContact, TypeOfSupport, QuantityAmount, DateOfSupport, Remarks)
+            VALUES (?, ?, ?, ?, ?, ?)
+        ";
+        
+        $stmt = $conn->prepare($sql_insert);
+        if ($stmt) {
+            $stmt->bind_param("isssss", $petKey, $ownerName, $supportType, $quantity, $dateSupport, $remarks);
+            
+            if ($stmt->execute()) {
+                $success = true;
+                $message = "New Owner Support Log for PetKey #{$petKey} saved successfully.";
+            } else {
+                $message = 'Failed to execute insert: ' . $stmt->error;
+            }
+            $stmt->close();
+        } else {
+            $message = 'Failed to prepare statement for Owner Support: ' . $conn->error;
+        }
+    } else {
+        $message = "Invalid record type specified: {$addType}.";
+    }
+
+    // Send final JSON response and exit
+    header('Content-Type: application/json');
+    echo json_encode(['success' => $success, 'message' => $message]);
+    $conn->close();
+    exit;
+}
+// --- *** FIXED PHP BLOCK END *** ---------------------------------------------------------------------
 
 
 // 2. FETCH DATA FOR REHOMED PETS TABLE
@@ -195,7 +452,7 @@ $sql_rehomed = "
     ORDER BY p.PetID ASC
 ";
 $result_rehomed = $conn->query($sql_rehomed);
-if ($result_rehomed->num_rows > 0) {
+if ($result_rehomed && $result_rehomed->num_rows > 0) {
     while($row = $result_rehomed->fetch_assoc()) {
         $rehomed_data[] = $row;
     }
@@ -213,7 +470,7 @@ $sql_applications = "
     ORDER BY SubmissionDate DESC
 "; 
 $result_applications = $conn->query($sql_applications);
-if ($result_applications->num_rows > 0) {
+if ($result_applications && $result_applications->num_rows > 0) {
     while($row = $result_applications->fetch_assoc()) {
         $application_data[] = $row;
     }
@@ -234,13 +491,9 @@ $sql_adoption_app = "
 $result_adoption_app = $conn->query($sql_adoption_app);
 if ($result_adoption_app) {
     while($row = $result_adoption_app->fetch_assoc()) {
-        // Combine names for compatibility with the existing HTML loop that uses 'ApplicantName'
         $row['ApplicantName'] = $row['ApplicantFirstName'] . ' ' . $row['ApplicantLastName'];
         $adoption_app_data[] = $row;
     }
-} else {
-    // Handle query error if any
-    // error_log("Error fetching adoption applications: " . $conn->error);
 }
 
 
@@ -256,7 +509,7 @@ $sql_daily = "
     ORDER BY dc.DateUpdated DESC
 ";
 $result_daily = $conn->query($sql_daily);
-if ($result_daily->num_rows > 0) {
+if ($result_daily && $result_daily->num_rows > 0) {
     while($row = $result_daily->fetch_assoc()) {
         $daily_care_data[] = $row;
     }
@@ -274,15 +527,35 @@ $sql_support = "
     ORDER BY os.DateOfSupport DESC
 ";
 $result_support = $conn->query($sql_support);
-if ($result_support->num_rows > 0) {
+if ($result_support && $result_support->num_rows > 0) {
     while($row = $result_support->fetch_assoc()) {
         $support_data[] = $row;
     }
 }
 
-// Close the database connection
+
+// 6. FETCH LIST OF CARETAKERS (FOR ASSIGNMENT DROPDOWNS)
+$caretakers_list = [];
+$sql_caretakers = "
+    SELECT username AS FullName  
+    FROM user_access_db
+    WHERE Role = 'Caretaker'
+    ORDER BY FullName ASC
+"; 
+$result_caretakers = $conn->query($sql_caretakers); 
+if ($result_caretakers && $result_caretakers->num_rows > 0) {
+    while($row = $result_caretakers->fetch_assoc()) {
+        $caretakers_list[] = $row;
+    }
+}
+// End of Caretaker fetch
+
+
+// Close the database connection ONLY if not currently processing an AJAX request
 if (!isset($_POST['action'])) {
-    $conn->close();
+    if (isset($conn) && $conn->ping()) {
+        $conn->close();
+    }
 }
 
 ?>
@@ -294,9 +567,8 @@ if (!isset($_POST['action'])) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Rehoming Management</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-</head>
-<body>
   <style>
+    /* CSS Styles (Gaya ng nasa nakaraang code) */
     body {
       font-family: Arial, sans-serif;
       background: #f9f7f6;
@@ -463,7 +735,7 @@ if (!isset($_POST['action'])) {
       appearance: none;
       -webkit-appearance: none;
       -moz-appearance: none;
-      background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22white%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13.4-6.4H18.7a17.6%2017.6%200%200%200-13.4%206.4A17.6%2017.6%200%200%200%200%2082.8c0%205.8%202.3%2011.4%206.4%2015.5l129.5%20129.6a17.6%2017.6%200%200%200%2024.8%200l129.5-129.6c4.1-4.1%206.4-9.7%206.4-15.5a17.6%2017.6%200%200%200-5.4-12.8z%22%2F%3E%3C%2Fsvg%3E');
+      background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22white%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13.4-6.4H18.7a17.6%2017.6%200%200%200-13.4%206.4A17.6%2017.6%200%200%200%200%2082.8c0%205.8%202.3%2011.4%206.4%2015.5l129.5%20129.6a17.6%2017.6%200%200%200%2024.8%200l129.5-129.6c4.1-4.1%206.4-9.7%206.4-15.5a17.6%2017.6%200%200%200-5.4-12.8z%22/%3E%3C/svg%3E');
       background-repeat: no-repeat;
       background-position: right 8px center;
       background-size: 10px;  
@@ -541,36 +813,36 @@ if (!isset($_POST['action'])) {
       width: 100%;
       padding: 6px;
       margin-top: 5px;
-      box-sizing: border-box; /* Added for consistency */
+      box-sizing: border-box; 
     }
     /* Bagong CSS para gayahin ang Volunteer Application style */
     #applicationFormContainer h2 {
-        font-size: 18px; /* Laki ng Main Title */
+        font-size: 18px; 
         margin-bottom: 20px; 
     }
     #applicationFormContainer h3 {
-        font-size: 16px; /* Laki ng Section Title */
+        font-size: 16px; 
         font-weight: bold;
         margin-top: 20px;
         margin-bottom: 6px;
     }
     #applicationFormContainer p, 
     #applicationFormContainer ul li {
-        font-size: 15px; /* Laki ng text content */
-        margin-bottom: 10px; /* Spacing sa pagitan ng items */
-        line-height: 1.5; /* INAYOS: Para hindi magdikit ang text */
+        font-size: 15px; 
+        margin-bottom: 10px; 
+        line-height: 1.5; 
     }
     #applicationFormContainer hr {
         border: none;
-        border-top: 1px solid #ccc; /* Manipis na gray line separator */
+        border-top: 1px solid #ccc; 
         margin: 20px 0;
     }
     #applicationFormContainer ul {
-        list-style-type: none; /* Tanggalin ang bullet points */
+        list-style-type: none; 
         padding-left: 0;
     }
     #applicationFormContainer ul li b {
-        font-weight: 600; /* Gawing bold ang labels (e.g., Email:) */
+        font-weight: 600; 
     }
     /* End ng Bagong CSS */
     .save-new-btn {
@@ -645,6 +917,8 @@ if (!isset($_POST['action'])) {
         }
         .view-btn, .approval-select { padding: 5px 10px; border-radius: 5px; cursor: pointer; }
   </style>
+</head>
+<body>
   <div class="rehoming-container">
     <div class="top-bar">
         <div class="tab-buttons">
@@ -737,15 +1011,12 @@ if (!isset($_POST['action'])) {
                 </thead>
                 <tbody>
                     <?php
-                    // Iterate (i-loop) ang na-fetch na data mula sa database
                     foreach ($application_data as $row) {
-                        // Siguraduhin na ang column names ay tama: Status, SubmissionDate, ApplicantName, ApplicationID
-                        $status = htmlspecialchars($row['Status'] ?? 'Pending'); // Default sa 'Pending'
+                        $status = htmlspecialchars($row['Status'] ?? 'Pending'); 
                         $statusClass = 'status-' . strtolower($status);
                         $dateDisplay = date('Y-m-d', strtotime($row['SubmissionDate'] ?? ''));
                         $applicationId = htmlspecialchars($row['ApplicationID']);
                         
-                        // Check para sa selected option sa dropdown
                         $sel_app = (strtolower($status) == 'approved') ? 'selected' : '';
                         $sel_rej = (strtolower($status) == 'rejected') ? 'selected' : '';
 
@@ -753,22 +1024,17 @@ if (!isset($_POST['action'])) {
                         echo '<td>' . htmlspecialchars($row['ApplicantName'] ?? 'N/A') . '</td>';
                         echo '<td data-date="' . $dateDisplay . '">' . $dateDisplay . '</td>';
 
-                        // --- PAGBABAGO PARA SA "Application Details" CELL ---
                         echo '<td>';
                         
                         if (strtolower($status) === 'approved') {
-                            // KAPAG APPROVED: Palitan ng 'Completed'
                             echo 'Completed';
                         } else {
-                            // KAPAG PENDING o REJECTED: Panatilihin ang 'View Application' button
                             echo '<button class="view-btn" onclick="showApplication(' . $applicationId . ')">View Application</button>';
                         }
                         
                         echo '</td>';
-                        // --- KATAPUSAN NG PAGBABAGO ---
                         
                         echo '<td>';
-                        // Gumamit ng ApplicationID bilang identifier sa updateStatus function
                         echo '<select class="approval-select" data-id="' . $applicationId . '" onchange="updateStatus(this)">';
                         echo '<option value="">—</option>'; // Default/Pending
                         echo '<option value="Approved" ' . $sel_app . '>Approve</option>';
@@ -810,23 +1076,20 @@ if (!isset($_POST['action'])) {
           </thead>
           <tbody>
             <?php foreach ($adoption_app_data as $row) {
-                // *** CORRECTION 3: Handle empty/null status from your DB data ***
                 $status = htmlspecialchars($row['Status'] ?? 'Pending');
-                if (empty($status)) $status = 'Pending'; // Force 'Pending' if DB value is empty string
+                if (empty($status)) $status = 'Pending';
                 
                 $statusClass = 'status-' . strtolower($status);
                 $dateDisplay = date('Y-m-d', strtotime($row['SubmissionDate']));
                 $sel_app = (strtolower($status) == 'approved') ? 'selected' : '';
                 $sel_rej = (strtolower($status) == 'rejected') ? 'selected' : '';
 
-                // *** CORRECTION 4: Fixed AdoptionID to AdoptionAppID ***
-                $adoptionId = htmlspecialchars($row['AdoptionAppID'] ?? '0'); // Get the correct ID
+                $adoptionId = htmlspecialchars($row['AdoptionAppID'] ?? '0');
 
                 echo '<tr data-id="' . $adoptionId . '">';
                 echo '<td>' . htmlspecialchars($row['ApplicantName']) . '</td>';
                 echo '<td data-date="' . $dateDisplay . '">' . $dateDisplay . '</td>';
                 
-                // PAGBABAGO: Magpakita ng 'Completed' o 'View Application'
                 echo '<td>';
                 if (strtolower($status) === 'approved') {
                     echo 'Completed';
@@ -834,17 +1097,15 @@ if (!isset($_POST['action'])) {
                     echo '<button class="view-btn" onclick="showAdoptionApplication(' . $adoptionId . ')">View Application</button>';
                 }
                 echo '</td>';
-                // End of modified column
 
                 echo '<td>';
-                // Call a new, dedicated update function for Adoption applications
                 echo '<select class="approval-select" data-id="' . $adoptionId . '" onchange="updateAdoptionStatus(this)">';
                 echo '<option value="">—</option>';
                 echo '<option value="Approved" ' . $sel_app . '>Approve</option>';
                 echo '<option value="Rejected" ' . $sel_rej . '>Reject</option>';
                 echo '</select>';
                 echo '</td>';
-                echo '<td class="' . $statusClass . ' status-display">' . $status . '</td>'; // Added status-display class
+                echo '<td class="' . $statusClass . ' status-display">' . $status . '</td>'; 
                 echo '</tr>';
             } ?>
           </tbody>
@@ -972,8 +1233,9 @@ if (!isset($_POST['action'])) {
       </div>
   </div>
 
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script>
-    // --- Shared Modal Functions ---
+    // --- Modal Functions ---
     function openModal(modalId) {
       document.getElementById(modalId).style.display = 'block';
     }
@@ -990,23 +1252,19 @@ if (!isset($_POST['action'])) {
         button.addEventListener('click', function() {
             const tabName = this.dataset.tab;
             
-            // Hide all tab content
             document.querySelectorAll('.tab-content').forEach(content => {
                 content.style.display = 'none';
             });
 
-            // Deactivate all buttons
             document.querySelectorAll('.tab-button').forEach(btn => {
                 btn.classList.remove('active');
             });
 
-            // Show selected tab content and activate button
             document.getElementById(tabName).style.display = 'block';
             this.classList.add('active');
         });
     });
 
-    // Function to switch sub-tabs (used in Caretaking)
     function switchCareTab(button) {
       document.querySelectorAll('#caretaking .nav-button').forEach(btn => {
           btn.classList.remove('active');
@@ -1018,7 +1276,6 @@ if (!isset($_POST['action'])) {
       });
       document.getElementById(button.dataset.subtab).style.display = 'block';
 
-      // Update the Add New button text and function based on the sub-tab
       updateCaretakingAddButton(button.dataset.subtab);
     }
     
@@ -1038,24 +1295,21 @@ if (!isset($_POST['action'])) {
 
     // 1. Fetch and Display Rehoming Application Details (AJAX)
     function showApplication(applicationId) {
+        // ... (function implementation is not shown here for brevity but should be in your file)
         const modalContent = document.getElementById('applicationFormContainer');
         modalContent.innerHTML = 'Loading application details...';
         openModal('applicationModal');
 
-        // Assuming this file is run on a server that can handle this AJAX post to itself
         const formData = new FormData();
         formData.append('action', 'fetch_application_details');
         formData.append('application_id', applicationId);
         
-        fetch('rehoming.php', {
-            method: 'POST',
-            body: formData
-        })
+        fetch('rehoming.php', { method: 'POST', body: formData })
         .then(response => response.json())
         .then(data => {
             if (data.success) {
                 const details = data.data;
-                const status = details.Status || 'Pending'; // Handle null
+                const status = details.Status || 'Pending'; 
                 modalContent.innerHTML = `
                     <h2>Rehoming Application #${details.ApplicationID}</h2>
                     <hr>
@@ -1102,27 +1356,23 @@ if (!isset($_POST['action'])) {
     }
 
     // 2. Fetch and Display Adoption Application Details (AJAX)
-    // *** MAJOR FIX 2: Updated the HTML to display the *correct* columns from your .sql file ***
     function showAdoptionApplication(adoptionId) {
+        // ... (function implementation is not shown here for brevity but should be in your file)
         const modalContent = document.getElementById('applicationFormContainer');
         modalContent.innerHTML = 'Loading adoption application details...';
         openModal('applicationModal');
 
         const formData = new FormData();
-        formData.append('action', 'fetch_adoption_details'); // New AJAX action
+        formData.append('action', 'fetch_adoption_details');
         formData.append('adoption_id', adoptionId);
         
-        fetch('rehoming.php', {
-            method: 'POST',
-            body: formData
-        })
+        fetch('rehoming.php', { method: 'POST', body: formData })
         .then(response => response.json())
         .then(data => {
             if (data.success) {
                 const details = data.data;
-                const status = details.Status || 'Pending'; // Handle null
+                const status = details.Status || 'Pending';
                 
-                // --- NEW: Handle potentially null values from the DB ---
                 const petName = details.PetName || 'N/A';
                 const petID = details.PetID || 'N/A';
                 const birthday = details.Birthday || 'N/A';
@@ -1137,7 +1387,6 @@ if (!isset($_POST['action'])) {
                 const refName = (details.RefFirstName || 'N/A') + ' ' + (details.RefLastName || '');
                 const refRel = details.RefRelationship || 'N/A';
                 const refMobile = details.RefMobile || 'N/A';
-                // --- End new variables ---
 
                 modalContent.innerHTML = `
                     <h2>Adoption Application #${details.AdoptionAppID}</h2>
@@ -1185,6 +1434,7 @@ if (!isset($_POST['action'])) {
 
     // 3. Status Update Logic (REHOMING)
     function updateStatus(selectElement) {
+        // ... (function implementation is not shown here for brevity but should be in your file)
         const appId = selectElement.dataset.id;
         const newStatus = selectElement.value;
         const row = selectElement.closest('tr');
@@ -1195,7 +1445,6 @@ if (!isset($_POST['action'])) {
         if (!newStatus) return;
 
         if (!confirm(`Are you sure you want to change the status of Rehoming Application #${appId} to ${newStatus}?`)) {
-            // Revert dropdown if user cancels
             selectElement.value = originalStatus === 'Pending' ? '' : originalStatus;
             return; 
         }
@@ -1205,14 +1454,10 @@ if (!isset($_POST['action'])) {
         formData.append('application_id', appId);
         formData.append('new_status', newStatus); 
         
-        fetch('rehoming.php', {
-            method: 'POST',
-            body: formData
-        })
+        fetch('rehoming.php', { method: 'POST', body: formData })
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                // Update the UI only on successful database commit
                 statusCell.textContent = newStatus;
                 statusCell.className = `status-display status-${newStatus.toLowerCase()}`;
                 alert(data.message);
@@ -1225,47 +1470,41 @@ if (!isset($_POST['action'])) {
 
             } else {
                 alert(`Error updating status for Application #${appId}: ${data.message}. Please refresh the page.`);
-                // Revert dropdown on failure
                 selectElement.value = originalStatus === 'Pending' ? '' : originalStatus;
             }
         })
         .catch(error => {
             alert(`Network error occurred while updating status for Application #${appId}: ${error.message}.`);
-            // Revert dropdown on failure
             selectElement.value = originalStatus === 'Pending' ? '' : originalStatus;
         });
     }
 
     // 4. Status Update Logic (ADOPTION)
     function updateAdoptionStatus(selectElement) {
+        // ... (function implementation is not shown here for brevity but should be in your file)
         const adoptionId = selectElement.dataset.id;
         const newStatus = selectElement.value;
         const row = selectElement.closest('tr');
-        const statusCell = row.querySelector('.status-display'); // 5th column is Status
-        const detailsCell = row.querySelectorAll('td')[2]; // 3rd column is Details
+        const statusCell = row.querySelector('.status-display');
+        const detailsCell = row.querySelectorAll('td')[2];
         const originalStatus = statusCell.textContent.trim();
         
         if (!newStatus) return;
 
         if (!confirm(`Are you sure you want to change the status of Adoption Application #${adoptionId} to ${newStatus}?`)) {
-            // Revert dropdown if user cancels
             selectElement.value = originalStatus === 'Pending' ? '' : originalStatus;
             return; 
         }
 
         const formData = new FormData();
-        formData.append('action', 'update_adoption_status'); // New action
+        formData.append('action', 'update_adoption_status');
         formData.append('adoption_id', adoptionId);
         formData.append('new_status', newStatus); 
 
-        fetch('rehoming.php', {
-            method: 'POST',
-            body: formData
-        })
+        fetch('rehoming.php', { method: 'POST', body: formData })
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                // Update UI on success
                 statusCell.textContent = newStatus;
                 statusCell.className = `status-display status-${newStatus.toLowerCase()}`;
                 alert(data.message);
@@ -1277,13 +1516,11 @@ if (!isset($_POST['action'])) {
                 }
             } else {
                 alert(`Error updating status for Adoption Application #${adoptionId}: ${data.message}. Please refresh the page.`);
-                // Revert dropdown on failure
                 selectElement.value = originalStatus === 'Pending' ? '' : originalStatus;
             }
         })
         .catch(error => {
             alert(`Network error occurred while updating status for Adoption Application #${adoptionId}: ${error.message}.`);
-            // Revert dropdown on failure
             selectElement.value = originalStatus === 'Pending' ? '' : originalStatus;
         });
     }
@@ -1296,8 +1533,6 @@ if (!isset($_POST['action'])) {
         document.getElementById('addType').value = type;
         formFieldsDiv.innerHTML = '';
         
-        // This function will be defined later
-        // It needs to handle the form submission via AJAX
         form.onsubmit = saveNewRecord; 
 
         if (type === 'rehomed') {
@@ -1314,11 +1549,20 @@ if (!isset($_POST['action'])) {
                 `;
         } else if (type === 'daily') {
             modalTitle.textContent = 'Add New Daily Care Record';
+            
+            let caretakerOptions = '';
+            <?php foreach ($caretakers_list as $caretaker) { ?>
+                caretakerOptions += `<option value="<?php echo htmlspecialchars($caretaker['FullName']); ?>"><?php echo htmlspecialchars($caretaker['FullName']); ?></option>`;
+            <?php } ?>
+
             formFieldsDiv.innerHTML = `
                 <label for="petKey_care">PetKey (from Pets table)</label>
-                <input type="text" id="petKey_care" name="petKey" placeholder="e.g., 1, 2, 3..." required>
+                <input type="number" id="petKey_care" name="petKey" placeholder="e.g., 1, 2, 3..." required>
                 <label for="caretaker">Caretaker Assigned</label>
-                <input type="text" id="caretaker" name="caretaker" required>
+                <select id="caretaker" name="caretaker" required>
+                    <option value="">-- Select Caretaker --</option>
+                    ${caretakerOptions}
+                </select>
                 <label for="feeding">Feeding Schedule</label>
                 <input type="text" id="feeding" name="feeding" required>
                 <label for="exercise">Exercise / Walk Schedule</label>
@@ -1344,7 +1588,7 @@ if (!isset($_POST['action'])) {
             modalTitle.textContent = 'Add New Owner Support Log';
             formFieldsDiv.innerHTML = `
                 <label for="petKey_support">PetKey (from Pets table)</label>
-                <input type="text" id="petKey_support" name="petKey" placeholder="e.g., 1, 2, 3..." required>
+                <input type="number" id="petKey_support" name="petKey" placeholder="e.g., 1, 2, 3..." required>
                 <label for="ownerName">Owner Name / Contact</label>
                 <input type="text" id="ownerName" name="ownerName" required>
                 <label for="supportType">Type of Support</label>
@@ -1360,113 +1604,60 @@ if (!isset($_POST['action'])) {
         openModal('addModal');
     }
 
-    // 6. Generic Save Function (AJAX)
-    // This is a placeholder. You need to create a PHP block for 'save_new_record'
-    // and then handle INSERT queries based on the 'addType' value.
+    // 6. Generic Save Function (AJAX) - FIXED RELOAD LOGIC
     function saveNewRecord(e) {
         e.preventDefault();
         const form = e.target;
         const formData = new FormData(form);
-        const addType = formData.get('addType');
         
-        // Add the action for the PHP script to identify
         formData.append('action', 'save_new_record'); 
 
-        alert(`AJAX Save Simulation: Saving new '${addType}' record. This requires a new 'save_new_record' action in your rehoming.php file to handle the INSERT SQL query.`);
-
-        // --- To make this real, you would do this: ---
-        /*
         fetch('rehoming.php', {
             method: 'POST',
             body: formData
         })
-        .then(response => response.json())
+        .then(response => {
+            const contentType = response.headers.get("content-type");
+            if (contentType && contentType.indexOf("application/json") !== -1) {
+                return response.json();
+            } else {
+                return response.text().then(text => {
+                    throw new Error("Server did not return JSON. Full response: " + text.substring(0, 200) + '...');
+                });
+            }
+        })
         .then(data => {
             if (data.success) {
-                alert('Record saved successfully!');
+                alert(data.message); 
                 closeModal('addModal');
-                // You MUST reload the page to see the new data, 
-                // as adding it to the table via JS is complex.
+                // *** Ito ang magre-reload kapag SUCCESSFUL talaga ***
                 location.reload(); 
             } else {
+                // Display the DETAILED error message from PHP/MySQL
                 alert(`Error saving record: ${data.message}`);
             }
         })
         .catch(error => {
-            alert(`Network error: ${error.message}`);
+            alert(`A critical network or server processing error occurred. Check browser console for details. Error: ${error.message}`);
+            console.error("AJAX Error:", error);
         });
-        */
-        
-        // For now, we just close the modal
-        closeModal('addModal');
     }
-
+    
     // Close modal when clicking outside
     window.onclick = function(e) {
       if (e.target == document.getElementById("applicationModal")) closeModal('applicationModal');
       if (e.target == document.getElementById("addModal")) closeModal('addModal');
     };
     
-    // Initial display setup
-    document.addEventListener('DOMContentLoaded', () => {
-        const activeSubTab = document.querySelector('.nav-button.active');
-        if (activeSubTab) {
-            updateCaretakingAddButton(activeSubTab.dataset.subtab);
-        }
-    });
-
     // --- Filter and Sort Logic (Shared function framework) ---
-    function filterTable(tableId, searchInputId, filterSelectId, searchColumnIndex, filterColumnIndex) {
-        const table = document.getElementById(tableId);
-        if (!table) return;
-        const rows = table.querySelector('tbody').querySelectorAll('tr');
-        const searchTerm = document.getElementById(searchInputId).value.toLowerCase();
-        const filterValue = document.getElementById(filterSelectId).value;
-
-        rows.forEach(row => {
-            let showRow = true;
-            const cells = row.querySelectorAll('td');
-
-            // 1. Apply Search Filter
-            if (searchTerm && cells[searchColumnIndex]) {
-                const text = cells[searchColumnIndex].textContent.toLowerCase();
-                if (!text.includes(searchTerm)) {
-                    showRow = false;
-                }
-            }
-
-            // 2. Apply Status/Filter Select Filter
-            if (filterValue !== 'all' && cells[filterColumnIndex]) {
-                let status = cells[filterColumnIndex].textContent.trim();
-                if (status === "") status = "Pending"; // Treat empty status as Pending for filtering
-
-                // Special handling for Caretaking Statuses (which use dashes)
-                if (filterValue.startsWith('status-')) {
-                    if (status.toLowerCase() !== filterValue.replace('status-', '').toLowerCase()) {
-                         showRow = false;
-                    }
-                } 
-                // General Status Filter (like Approved/Pending/Rejected)
-                else if (filterValue.toLowerCase() !== status.toLowerCase()) {
-                    showRow = false;
-                }
-            }
-
-            row.style.display = showRow ? '' : 'none';
-        });
-
-        // Placeholder: Add Sorting logic here based on filterValue (e.g., dateAsc, idDesc)
-        sortRows(table, filterValue);
-    }
-    
     function getCellSortValue(row, colIndex, isDateSort) {
         const cell = row.querySelector(`td:nth-child(${colIndex + 1})`);
         if (!cell) return null;
         
         if (isDateSort) {
-            return cell.dataset.date ? new Date(cell.dataset.date) : new Date(0); // Use data-date for sorting
+            return cell.dataset.date ? new Date(cell.dataset.date) : new Date(0); 
         }
-        return cell.textContent.trim(); // Use text content for string/numeric sort
+        return cell.textContent.trim(); 
     }
 
     function sortRows(table, sortType) {
@@ -1479,24 +1670,22 @@ if (!isset($_POST['action'])) {
         let isDateSort = false;
         let isNumericSort = false;
 
-        // Determine sort parameters based on sortType
         if (sortType === 'idAsc') { sortColumnIndex = 0; isAscending = true; isNumericSort = true; }
         else if (sortType === 'idDesc') { sortColumnIndex = 0; isAscending = false; isNumericSort = true; }
         else if (sortType === 'dateAsc' || sortType === 'dateDesc') {
             isDateSort = true;
             isAscending = sortType === 'dateAsc';
-            // Determine date column based on active table
             const tableId = table.id;
-            if (tableId === 'petsTable') sortColumnIndex = 4; // Date Rehomed
-            else if (tableId === 'applicationsTable') sortColumnIndex = 1; // Submission Date
-            else if (tableId === 'adoptionTable') sortColumnIndex = 1; // Submission Date
-            else if (tableId === 'dailyTable') sortColumnIndex = 8; // Date Updated
-            else if (tableId === 'sustentoTable') sortColumnIndex = 4; // Date of Support
+            if (tableId === 'petsTable') sortColumnIndex = 4; 
+            else if (tableId === 'applicationsTable') sortColumnIndex = 1; 
+            else if (tableId === 'adoptionTable') sortColumnIndex = 1; 
+            else if (tableId === 'dailyTable') sortColumnIndex = 8; 
+            else if (tableId === 'sustentoTable') sortColumnIndex = 4; 
         } else {
-            return; // No specific sort selected, or just a filter
+            return; 
         }
         
-        if (sortColumnIndex === -1) return; // Exit if no valid sort column
+        if (sortColumnIndex === -1) return;
 
         rows.sort((a, b) => {
             const valA = getCellSortValue(a, sortColumnIndex, isDateSort);
@@ -1504,14 +1693,13 @@ if (!isset($_POST['action'])) {
 
             let comparison = 0;
             if (isDateSort) {
-                comparison = valA - valB; // Date comparison
+                comparison = valA - valB;
             } else if (isNumericSort) {
-                // Extract numbers for numeric sort (e.g., "P001")
                 const numA = parseFloat(valA.replace(/[^0-9.]/g, '')) || 0;
-                const numB = parseFloat(valB.replace(/[^0-9.]/g, '')) || 0;
+                const numB = parseFloat(valB.replace(/[^0-ind.]/g, '')) || 0;
                 comparison = numA - numB;
             } else {
-                comparison = valA.localeCompare(valB, undefined, {sensitivity: 'base'}); // String sort
+                comparison = valA.localeCompare(valB, undefined, {sensitivity: 'base'});
             }
             
             return isAscending ? comparison : -comparison;
@@ -1519,21 +1707,55 @@ if (!isset($_POST['action'])) {
 
         rows.forEach(row => tbody.appendChild(row));
     }
+    
+    function filterTable(tableId, searchInputId, filterSelectId, searchColumnIndex, filterColumnIndex) {
+        const table = document.getElementById(tableId);
+        if (!table) return;
+        const rows = table.querySelector('tbody').querySelectorAll('tr');
+        const searchTerm = document.getElementById(searchInputId).value.toLowerCase();
+        const filterValue = document.getElementById(filterSelectId).value;
 
+        rows.forEach(row => {
+            let showRow = true;
+            const cells = row.querySelectorAll('td');
+
+            if (searchTerm && cells[searchColumnIndex]) {
+                const text = cells[searchColumnIndex].textContent.toLowerCase();
+                if (!text.includes(searchTerm)) {
+                    showRow = false;
+                }
+            }
+
+            if (filterValue !== 'all' && cells[filterColumnIndex]) {
+                let status = cells[filterColumnIndex].textContent.trim();
+                if (status === "") status = "Pending";
+
+                if (filterValue.startsWith('status-')) {
+                    if (status.toLowerCase() !== filterValue.replace('status-', '').toLowerCase()) {
+                         showRow = false;
+                    }
+                } 
+                else if (filterValue.toLowerCase() !== status.toLowerCase()) {
+                    showRow = false;
+                }
+            }
+
+            row.style.display = showRow ? '' : 'none';
+        });
+
+        sortRows(table, filterValue);
+    }
 
     // Specific filter/sort calls
     function applyPetFiltersAndSort() {
-        // Pets: Search on Pet ID/Name (Col 0), Sort is handled by sort function on the select value
         filterTable('petsTable', 'petSearch', 'petFilter', 0, -1); 
     }
 
     function applyAppFilters() {
-        // Applications: Search on Name (Col 0), Filter on Status (Col 4)
         filterTable('applicationsTable', 'appSearch', 'appFilter', 0, 4); 
     }
 
     function applyAdoptionFilters() {
-        // Adoption: Search on Name (Col 0), Filter on Status (Col 4)
         filterTable('adoptionTable', 'adoptionSearch', 'adoptionFilter', 0, 4); 
     }
     
@@ -1544,20 +1766,21 @@ if (!isset($_POST['action'])) {
         const activeTabId = activeTab.dataset.subtab;
 
         if (activeTabId === 'daily') {
-            // Daily Care: Search on Pet ID/Name (Col 0), Filter/Sort on Status (Col 9)
             filterTable('dailyTable', 'careSearch', 'careFilter', 0, 9); 
         } else if (activeTabId === 'sustento') {
-            // Sustento: Search on Pet ID/Name (Col 0), No status filter
             filterTable('sustentoTable', 'careSearch', 'careFilter', 0, -1); 
         }
     }
     
-    // Initial calls to apply filters/sort on load (to apply the selected sort)
     document.addEventListener('DOMContentLoaded', () => {
+        const activeSubTab = document.querySelector('.nav-button.active');
+        if (activeSubTab) {
+            updateCaretakingAddButton(activeSubTab.dataset.subtab);
+        }
         applyPetFiltersAndSort();
         applyAppFilters();
         applyAdoptionFilters();
-        applyCareFiltersAndSort(); 
+        applyCareFiltersAndS(); 
     });
 
 </script>

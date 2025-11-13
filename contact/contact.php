@@ -1,21 +1,40 @@
 <?php
 session_start();
-// Handle logout
+
+// ===========================================
+// ✅ MODIFIED: Check for user login or guest access
+// ===========================================
+
+// Handle logout (clears all session data, including guest status)
 if (isset($_POST['logout'])) {
     session_destroy();
     header("Location: ../HomeFile/Homepage.php");
     exit();
 }
 
-// Check if user is logged in
+// Check if user is logged in or is a guest
 $isLoggedIn = isset($_SESSION['user_id']);
-$username = $isLoggedIn ? htmlspecialchars($_SESSION['username']) : '';
-$email = $isLoggedIn && isset($_SESSION['email']) ? htmlspecialchars($_SESSION['email']) : '';
-$role = $isLoggedIn && isset($_SESSION['role']) ? $_SESSION['role'] : '';
+$isGuest = isset($_SESSION['is_guest']) && $_SESSION['is_guest']; 
+
+$isSessionActive = $isLoggedIn || $isGuest; // If a user or a guest session is active
+
+$username = '';
+$email = '';
+$role = '';
+
+if ($isLoggedIn) {
+    $username = htmlspecialchars($_SESSION['username']);
+    $email = isset($_SESSION['email']) ? htmlspecialchars($_SESSION['email']) : '';
+    $role = isset($_SESSION['role']) ? $_SESSION['role'] : '';
+} elseif ($isGuest) {
+    // Guest details
+    $username = 'Guest User';
+    $email = 'guest@reram.com'; // Dummy email for display
+    $role = 'guest';
+}
+
+// ===========================================
 ?>
-
-
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -752,7 +771,7 @@ a:hover{
           <li><a href="../contact/contact.php"><span class="Home_span">Contact</span></a></li>
         </ul>
       </nav>
-      <?php if ($isLoggedIn): ?>
+      <?php if ($isSessionActive): ?>
         <div class="profile-menu">
           <div class="profile-icon" id="profileIcon"><i class="fa-solid fa-user-circle"></i></div>
           <div class="dropdown-box" id="dropdownBox">
@@ -762,11 +781,21 @@ a:hover{
             </div>
              <?php if ($role === 'admin'): ?>
                 <a href="../AdminFile/admin.php">View Dashboard<span>Go to Admin control panel</span></a>
+            <?php elseif ($role === 'volunteer'): ?>
+                <a href="../volunteer-dashboard/volunteer-dashboard.php">View Dashboard<span>Go to Volunteer control panel</span></a>
+            <?php elseif ($role === 'caretaker'): ?>
+                <a href="../caretaking_dashboard/main.php">View Dashboard<span>Go to Caretaker control panel</span></a>
+            <?php elseif ($isGuest): ?>
+                <a href="../loginFile/login.php">Full Access<span>Log in to access all features</span></a>
             <?php else: ?>
                 <a href="../HomeFile/profile.php">View Profile<span>See your public profile</span></a>
             <?php endif; ?>
-
-            <button type="button" class="logout" id="logoutBtn">Log out</button>
+            
+                <?php if (!$isGuest): ?>
+                    <button type="submit" name="logout" class="logout" id="logoutBtn">Log out</button>
+                <?php else: ?>
+                    <button type="submit" name="logout" class="logout" id="logoutBtn" style="color: none;">Exit Guest Mode</button>
+                <?php endif; ?>
           </div>
         </div>
       <?php else: ?>

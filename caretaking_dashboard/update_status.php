@@ -16,12 +16,14 @@ if ($conn->connect_error) {
     exit();
 }
 
+// Tandaan: Ang POST data ay gumagamit pa rin ng 'taskId' at 'newStatus' mula sa JS
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['taskId']) && isset($_POST['newStatus'])) {
     
     $taskId = (int)$_POST['taskId'];
     $newStatus = $conn->real_escape_string($_POST['newStatus']);
     
-    $sql = "UPDATE tasks SET status = ? WHERE task_id = ?";
+    // BINAGO DITO: UPDATED COLUMN NAME TO 'status' (lowercase)
+    $sql = "UPDATE dailycaretaking SET status = ? WHERE DailyRecordID = ?";
     $stmt = $conn->prepare($sql);
     
     if ($stmt === false) {
@@ -31,6 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['taskId']) && isset($_
         exit();
     }
     
+    // Ang 's' ay string (status), 'i' ay integer (DailyRecordID)
     $stmt->bind_param("si", $newStatus, $taskId);
     
     if ($stmt->execute()) {

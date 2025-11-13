@@ -1,4 +1,4 @@
- <?php
+<?php
 include "db.php";
 session_start();
 
@@ -59,8 +59,34 @@ if (isset($_SESSION['login_error'])) {
     }
 }
 
+// ===========================================
+// ✅ NEW: Handle Guest access
+// ===========================================
+if (isset($_GET['guest']) && $_GET['guest'] == 'true') {
+    // Clear all previous session data EXCEPT the current guest state (if you want to keep it)
+    // Pero since gusto nila ng FULL ACCESS, ibig sabihin gusto na nilang MAG-REGISTER/MAG-LOGIN.
+    // Kaya dapat i-clear na natin ang guest mode.
+    
+    // Set a flag to FORCE the registration panel open
+    $_SESSION['show_register_panel'] = true;
+    
+    // Optionally set a message for the user
+    $_SESSION['login_error'] = "To get full access, you must first register for an account.";
+
+    // Redirect pabalik sa login.php (pero dahil may 'show_register_panel' flag, 
+    // magre-render siya sa Registration panel)
+    header("Location: ../HomeFile/Homepage.php");
+    exit();
+}
+// ===========================================
+
 // ✅ Handle login submission
 if ($_SERVER["REQUEST_METHOD"] === "POST" && !isset($_POST["register"])) {
+    // Clear guest session if a login attempt is made
+    if (isset($_SESSION['is_guest'])) {
+        unset($_SESSION['is_guest']);
+    }
+
     $email = isset($_POST["email"]) ? trim($_POST["email"]) : null;
     $password = isset($_POST["password"]) ? $_POST["password"] : null;
 
@@ -185,7 +211,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && !isset($_POST["register"])) {
                 </p>
             <?php endif; ?>
             <button type="submit" name="register">Register</button>
-        </form>
+            
+            </form>
     </div>
 
     <div class="form-container login-container">
@@ -199,15 +226,15 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && !isset($_POST["register"])) {
             <?php endif; ?>
 
             <?php if (isset($_SESSION['login_success'])): ?>
-    <div style="color: green; margin-bottom: 15px; text-align: center; width: 100%; padding: 0 20px;">
-        <p style="font-size: 12px; margin: 5px 0;">
-            <?php 
-                echo htmlspecialchars($_SESSION['login_success']); 
-                unset($_SESSION['login_success']); 
-            ?>
-        </p>
-    </div>
-<?php endif; ?>
+                <div style="color: green; margin-bottom: 15px; text-align: center; width: 100%; padding: 0 20px;">
+                    <p style="font-size: 12px; margin: 5px 0;">
+                        <?php 
+                            echo htmlspecialchars($_SESSION['login_success']); 
+                            unset($_SESSION['login_success']); 
+                        ?>
+                    </p>
+                </div>
+            <?php endif; ?>
 
 
             <div class="input-field">
@@ -218,6 +245,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && !isset($_POST["register"])) {
                 <i class="lni lni-lock-alt"></i>
                 <input type="password" name="password" placeholder="Password" id="login-password" required>
             </div>
+            
             <div class="content">
                 <div class="checkbox">
                     <input type="checkbox" name="remember" id="checkbox">
@@ -227,8 +255,15 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && !isset($_POST["register"])) {
                     <a href="recovery.php">Recovery Password</a>
                 </div>
             </div>
+            
             <button type="submit">Login</button>
-        </form>
+
+                <div class="pass-guest">
+                    <a href="login.php?guest=true">
+                    Continue as Guest
+                    </a>
+                </div>
+            </form>
     </div>
 
     <div class="overlay-container">

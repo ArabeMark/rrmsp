@@ -1,3 +1,24 @@
+<?php
+// MUST be the very first thing in your PHP file to enable sessions
+session_start();
+
+// 1. CHECK FOR LOGGED-IN USER (Existing Logic)
+if (!isset($_SESSION['username'])) {
+    header('Location: ../loginFile/login.php'); 
+    exit;
+}
+
+// 2. RETRIEVE SESSION DATA AND APPLY NEW LOGIC
+$logged_in_username = $_SESSION['username'];
+
+// Retrieve email (assuming it was stored in the session during login)
+$logged_in_email = $_SESSION['email'] ?? 'Email Not Available'; 
+
+// Retrieve contact number and apply 'NA' logic
+$contact_number_raw = $_SESSION['contact_number'] ?? ''; // Get the contact number (or an empty string if not set)
+// Display 'NA' if the value is empty, otherwise display the number
+$display_contact_number = empty($contact_number_raw) ? 'NA' : htmlspecialchars($contact_number_raw);
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -618,7 +639,7 @@
     <div class="navbar" id="headerBar">
         <a href="../HomeFile/Homepage.php" style="text-decoration: none; color: inherit;">
         <div class="profile">
-            <span>Alan Abuena</span>
+            <span><?php echo htmlspecialchars($logged_in_username); ?></span>
             <i class="fa-solid fa-user-circle"></i>
         </div>
         </a>
@@ -789,7 +810,7 @@
             
             <div class="profile-form-group">
                 <label for="volunteerName">Name</label>
-                <input type="text" id="volunteerName" name="volunteerName" value="Alan Abuena" required readonly>
+                <input type="text" id="volunteerName" name="volunteerName" value="<?php echo htmlspecialchars($logged_in_username); ?>" required readonly>
             </div>
             
             <div class="profile-form-group">
@@ -797,12 +818,12 @@
                 
                 <div class="contact-details-group">
                     <label for="contactEmail">Email</label>
-                    <input type="email" id="contactEmail" name="contactEmail" value="alanbuena@gmail.com" required readonly>
+                    <input type="email" id="contactEmail" name="contactEmail" value="<?php echo htmlspecialchars($logged_in_email); ?>" required readonly>
                 </div>
                 
                 <div class="contact-details-group" style="margin-top: 15px;">
                     <label for="contactNumber">Contact Number</label>
-                    <input type="text" id="contactNumber" name="contactNumber" value="09562475568" required readonly>
+                    <input type="text" id="contactNumber" name="contactNumber" value="<?php echo $display_contact_number; ?>" required readonly>
                 </div>
             </div>
             

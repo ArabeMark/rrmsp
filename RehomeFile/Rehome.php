@@ -33,79 +33,113 @@ if ($conn->connect_error) {
 $success_message = "";
 $error_message = "";
 
-// 2. Handle Rehome Application Submission
-// Note: This block has been modified to use the form field names from the HTML structure below.
-if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_application'])) {
-    // Kukunin at Sanitize ang Form Data
-    
-    // Pet Info
-    $petType = $conn->real_escape_string(implode(', ', $_POST['petType'] ?? [])); // Handles multiple checkboxes
-    $petName = $conn->real_escape_string($_POST['petName'] ?? 'N/A'); // Not present in form, defaulting
-    $species = $conn->real_escape_string($petType); // Using PetType for Species field
-    $breed = $conn->real_escape_string($_POST['breed'] ?? '');
-    $petAge = (int)($_POST['petAge'] ?? 0);
-    $petSex = $conn->real_escape_string($_POST['gender'] ?? ''); // Mapped 'gender' to PetGender
-    $isVaccinated = $conn->real_escape_string($_POST['vaccinated'] ?? '');
-    $petHealthIssues = $conn->real_escape_string($_POST['healthIssues'] ?? '');
-    $rehomeReason = $conn->real_escape_string($_POST['whyRehome'] ?? '');
-    $ownershipDuration = $conn->real_escape_string($_POST['days'] ?? '');
-    $keepUntil = $conn->real_escape_string($_POST['keepTime'] ?? '');
+// =======================================================
+// ✅ 2. Handle Rehome Application Submission (SECURED)
+// =======================================================
+// ✅ CHECK IF USER IS LOGGED IN BEFORE PROCESSING FORM
+if ($isLoggedIn) {
+    if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_application'])) {
+        // Kukunin at Sanitize ang Form Data
+        
+        // Pet Info
+        $petType = $conn->real_escape_string(implode(', ', $_POST['petType'] ?? [])); // Handles multiple checkboxes
+        $petName = $conn->real_escape_string($_POST['petName'] ?? 'N/A'); // Not present in form, defaulting
+        $species = $conn->real_escape_string($petType); // Using PetType for Species field
+        $breed = $conn->real_escape_string($_POST['breed'] ?? '');
+        $petAge = (int)($_POST['petAge'] ?? 0);
+        $petSex = $conn->real_escape_string($_POST['gender'] ?? ''); // Mapped 'gender' to PetGender
+        $isVaccinated = $conn->real_escape_string($_POST['vaccinated'] ?? '');
+        $petHealthIssues = $conn->real_escape_string($_POST['healthIssues'] ?? '');
+        $rehomeReason = $conn->real_escape_string($_POST['whyRehome'] ?? '');
+        $ownershipDuration = $conn->real_escape_string($_POST['days'] ?? '');
+        $keepUntil = $conn->real_escape_string($_POST['keepTime'] ?? '');
 
-    // Owner Info
-    $ownerFirstName = $conn->real_escape_string($_POST['firstName'] ?? '');
-    $ownerLastName = $conn->real_escape_string($_POST['lastName'] ?? '');
-    $applicantName = trim("$ownerFirstName $ownerLastName"); 
-    
-    $contactEmail = $conn->real_escape_string($_POST['email'] ?? '');
-    $contactNumber = $conn->real_escape_string($_POST['mobileNumber'] ?? '');
-    
-    $ownerBirthday = $conn->real_escape_string($_POST['ownerBirthday'] ?? '');
-    $ownerSex = $conn->real_escape_string($_POST['ownerSex'] ?? '');
-    $ownerAge = (int)($_POST['ownerAge'] ?? 0);
-    
-    $ownerAddressLine = $conn->real_escape_string($_POST['address'] ?? ''); // Address
-    $ownerStreet = $conn->real_escape_string($_POST['streetAddress2'] ?? ''); // Street Address 2
-    $ownerCity = $conn->real_escape_string($_POST['city'] ?? '');
-    $ownerProvince = $conn->real_escape_string($_POST['province'] ?? '');
-    
-    $applicantAddress = trim("$ownerAddressLine, $ownerStreet, $ownerCity, $ownerProvince"); 
+        // Owner Info
+        $ownerFirstName = $conn->real_escape_string($_POST['firstName'] ?? '');
+        $ownerLastName = $conn->real_escape_string($_POST['lastName'] ?? '');
+        $applicantName = trim("$ownerFirstName $ownerLastName"); 
+        
+        $contactEmail = $conn->real_escape_string($_POST['email'] ?? '');
+        $contactNumber = $conn->real_escape_string($_POST['mobileNumber'] ?? '');
+        
+        $ownerBirthday = $conn->real_escape_string($_POST['ownerBirthday'] ?? '');
+        $ownerSex = $conn->real_escape_string($_POST['ownerSex'] ?? '');
+        $ownerAge = (int)($_POST['ownerAge'] ?? 0);
+        
+        $ownerAddressLine = $conn->real_escape_string($_POST['address'] ?? ''); // Address
+        $ownerStreet = $conn->real_escape_string($_POST['streetAddress2'] ?? ''); // Street Address 2
+        $ownerCity = $conn->real_escape_string($_POST['city'] ?? '');
+        $ownerProvince = $conn->real_escape_string($_POST['province'] ?? '');
+        
+        $applicantAddress = trim("$ownerAddressLine, $ownerStreet, $ownerCity, $ownerProvince"); 
 
-    $dateApplied = date("Y-m-d H:i:s");
-    $initialStatus = "Pending"; 
-    $applicationNotes = ""; // Default empty
+        $dateApplied = date("Y-m-d H:i:s");
+        $initialStatus = "Pending"; 
+        $applicationNotes = ""; // Default empty
 
-    // SQL INSERT statement - Updated to match form fields and database schema provided in the PHP file.
-    // Note: Some fields like 'PetName', 'OwnerMiddleName', and 'PostalCode' are missing in the HTML form and are defaulted or ignored.
-    // We are inserting '?' for all 25 fields in the original SQL, making sure the order is correct.
-    $sql = "INSERT INTO RehomingApplications (
-                ApplicantName, Email, MobileNumber, SubmissionDate, Status, PetType, 
-                PetBreed, PetAge, PetGender, IsVaccinated, 
-                PetHealthIssues, RehomeReason, OwnershipDuration, KeepUntil, OwnerFirstName, OwnerLastName, OwnerBirthday,
-                OwnerSex, OwnerAge, OwnerAddress, OwnerStreet, OwnerCity, OwnerProvince, ApplicationNotes, UpdatedAt
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-            
-    $stmt = $conn->prepare($sql);
+        $sql = "INSERT INTO RehomingApplications (
+                    ApplicantName, Email, MobileNumber, SubmissionDate, Status, PetType, 
+                    PetBreed, PetAge, PetGender, IsVaccinated, 
+                    PetHealthIssues, RehomeReason, OwnershipDuration, KeepUntil, OwnerFirstName, OwnerLastName, OwnerBirthday,
+                    OwnerSex, OwnerAge, OwnerAddress, OwnerStreet, OwnerCity, OwnerProvince, ApplicationNotes, UpdatedAt
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                
+        $stmt = $conn->prepare($sql);
 
-    // Assuming PetType and Species are the same as per your existing logic
-    if ($stmt) {
-        $stmt->bind_param("sssssssissssssssssissssss", 
-            $applicantName, $contactEmail, $contactNumber, $dateApplied, $initialStatus, $species, // 6
-            $breed, $petAge, $petSex, $isVaccinated, // 4
-            $petHealthIssues, $rehomeReason, $ownershipDuration, $keepUntil, $ownerFirstName, $ownerLastName, $ownerBirthday, // 7
-            $ownerSex, $ownerAge, $ownerAddressLine, $ownerStreet, $ownerCity, $ownerProvince, $applicationNotes, $dateApplied // 8
-        );
+        if ($stmt) {
+            $stmt->bind_param("sssssssissssssssssissssss", 
+                $applicantName, $contactEmail, $contactNumber, $dateApplied, $initialStatus, $species, // 6
+                $breed, $petAge, $petSex, $isVaccinated, // 4
+                $petHealthIssues, $rehomeReason, $ownershipDuration, $keepUntil, $ownerFirstName, $ownerLastName, $ownerBirthday, // 7
+                $ownerSex, $ownerAge, $ownerAddressLine, $ownerStreet, $ownerCity, $ownerProvince, $applicationNotes, $dateApplied // 8
+            );
 
-        if ($stmt->execute()) {
-            $success_message = "Thank you for submitting your application! Your request has been received, and we will contact you soon for updates.";
+            if ($stmt->execute()) {
+                $success_message = "Thank you for submitting your application! Your request has been received, and we will contact you soon for updates.";
+            } else {
+                $error_message = "Error submitting application: " . $stmt->error;
+            }
+            $stmt->close();
         } else {
-            $error_message = "Error submitting application: " . $stmt->error;
+            $error_message = "Error preparing statement: " . $conn->error;
         }
-        $stmt->close();
-    } else {
-        $error_message = "Error preparing statement: " . $conn->error;
     }
+} elseif ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_application'])) {
+    // ✅ User is not logged in but tried to submit anyway
+    $error_message = "You must be logged in to submit a rehoming application.";
 }
 $conn->close();
+
+
+// ===========================================
+// Check for user login or guest access
+// ===========================================
+
+// Handle logout (clears all session data, including guest status)
+// This is already handled at the top, but we keep the session check logic here
+if (isset($_POST['logout_check'])) { // Renamed to avoid conflict
+    session_destroy();
+    header("Location: ../HomeFile/Homepage.php");
+    exit();
+}
+
+// Check if user is logged in or is a guest
+// $isLoggedIn is already defined at the top
+$isGuest = isset($_SESSION['is_guest']) && $_SESSION['is_guest']; 
+
+$isSessionActive = $isLoggedIn || $isGuest; // If a user or a guest session is active
+
+// $username, $email, $role are already defined at the top
+if ($isLoggedIn) {
+    // values already set
+} elseif ($isGuest) {
+    // Guest details
+    $username = 'Guest User';
+    $email = 'guest@reram.com'; // Dummy email for display
+    $role = 'guest';
+}
+
+// ===========================================
 ?>
 
 <!DOCTYPE html>
@@ -220,8 +254,6 @@ $conn->close();
 
     /* Styled green success card */
     #thankYouMessage {
-      /* This element is now conditionally shown via PHP above, 
-         so 'display: none' is removed here to allow PHP to control its visibility. */
       background-color: #dff0d8;
       border: 1px solid #c3e6cb;
       color: #3c763d;
@@ -500,7 +532,12 @@ $conn->close();
       background: rgba(0,0,0,0.5);
       justify-content: center;
       align-items: center;
-      z-index: 1000;
+      z-index: 1000; /* Will be trumped by login modal */
+    }
+
+    /* ✅ Make sure login modal is on top */
+    #loginRegisterPopup {
+        z-index: 11000;
     }
 
     .popup {
@@ -544,6 +581,13 @@ $conn->close();
         border-radius: 5px;
         cursor: pointer;
     }
+
+    /* ✅ START: ADD THESE STYLES */
+    #loginRegisterPopup .popup {
+      width: 340px;
+    }
+    /* ✅ END: ADD THESE STYLES */
+
   </style>
 </head>
 <body>
@@ -571,7 +615,7 @@ $conn->close();
         </ul>
       </nav>
 
-      <?php if ($isLoggedIn): ?>
+      <?php if ($isSessionActive): ?>
         <div class="profile-menu">
           <div class="profile-icon" id="profileIcon"><i class="fa-solid fa-user-circle"></i></div>
           <div class="dropdown-box" id="dropdownBox">
@@ -582,11 +626,22 @@ $conn->close();
 
            <?php if ($role === 'admin'): ?>
                 <a href="../AdminFile/admin.php">View Dashboard<span>Go to Admin control panel</span></a>
+            <?php elseif ($role === 'volunteer'): ?>
+                <a href="../volunteer-dashboard/volunteer-dashboard.php">View Dashboard<span>Go to Volunteer control panel</span></a>
+            <?php elseif ($role === 'caretaker'): ?>
+                <a href="../caretaking_dashboard/main.php">View Dashboard<span>Go to Caretaker control panel</span></a>
+            <?php elseif ($isGuest): ?>
+                <a href="../loginFile/login.php">Full Access<span>Log in to access all features</span></a>
             <?php else: ?>
                 <a href="../HomeFile/profile.php">View Profile<span>See your public profile</span></a>
             <?php endif; ?>
 
-            <button type="button" class="logout" id="logoutBtn">Log out</button>
+            <?php if (!$isGuest): ?>
+                    <button type="submit" name="logout" class="logout" id="logoutBtn">Log out</button>
+                <?php else: ?>
+                    <button type="submit" name="logout" class="logout" id="logoutBtn" style="color: none;">Exit Guest Mode</button>
+                <?php endif; ?>
+          </div>
           </div>
         </div>
       <?php else: ?>
@@ -605,22 +660,32 @@ $conn->close();
     </div>
   </div>
 
- <div class="form-container">
+  <div class="popup-overlay" id="loginRegisterPopup">
+    <div class="popup">
+      <h3 style="font-size: 18px;">Login Required</h3>
+      <p style="margin: 15px 0; font-size: 14px; color: #555;">
+        You must be logged in to submit a rehoming application.
+      </p>
+      <button class="confirm" id="popupLoginBtn" style="width: 120px; margin-right: 10px; font-weight: bold;">Log In</button>
+      <button class="confirm" id="popupRegisterBtn" style="width: 120px; background-color: #a36f46; font-weight: bold;">Register</button>
+      <button class="cancel" id="popupCancelBtn" style="margin-top: 15px; background: none; color: #888; width: 100%; padding: 5px;">Go to Homepage</button>
+    </div>
+  </div>
+  <div class="form-container">
   
-  <?php if (!empty($success_message)): ?>
+  <?php if (!empty($success_message) && $isLoggedIn): // ✅ Only show success if logged in ?>
     <div id="thankYouMessage" style="display: block;"> 
       <h3>Thank you for submitting your application!</h3>
       <p>Your request has been received, and we will contact you soon for updates. Please wait for further information.</p>
     </div>
-  <?php elseif (!empty($error_message)): ?>
+  <?php elseif (!empty($error_message)): // ✅ Show any error message (like "you must log in") ?>
     <div id="errorMessage" style="text-align: center; padding: 15px; background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; margin-bottom: 30px; border-radius: 5px;">
-        <?php echo $error_message; ?>
+        <?php echo htmlspecialchars($error_message); ?>
     </div>
   <?php endif; ?>
     
-    <?php if (empty($success_message)): ?>
-    <form id="adoptionForm" method="POST" action=""> 
-      <h2>Rehome Application Form</h2>
+    <?php if (empty($success_message) && $isLoggedIn): // ✅ Only show the form if logged in and no success ?>
+    <form id="adoptionForm" method="POST" action="Rehome.php"> <h2>Rehome Application Form</h2>
 
       <h3>PET INFORMATION</h3>
       
@@ -764,6 +829,8 @@ $conn->close();
 
       <button type="submit" name="submit_application" class="submit-btn">Submit</button>
     </form>
+    <?php elseif (!$isLoggedIn && empty($error_message)): // ✅ Show a message if not logged in and no other error ?>
+        <p style="text-align: center; padding: 50px 0; font-size: 16px;">Please log in to access the rehoming application.</p>
     <?php endif; ?>
 
     <div id="submittedData"></div>
@@ -820,7 +887,7 @@ $conn->close();
               const form = document.createElement('form');
               form.method = 'POST';
               // Submits to the current page (Rehome.php) which handles the 'logout' POST variable
-              form.action = ''; 
+              form.action = 'Rehome.php'; 
               
               const input = document.createElement('input');
               input.type = 'hidden';
@@ -847,8 +914,63 @@ $conn->close();
             window.location.href = "../HomeFile/Homepage.php";
           }
         }
+
+        // ===========================================
+// ✅ NEW: Handle Guest access
+// ===========================================
+if (isset($_GET['guest']) && $_GET['guest'] == 'true') {
+    // Clear all previous session data EXCEPT the current guest state (if you want to keep it)
+    // Pero since gusto nila ng FULL ACCESS, ibig sabihin gusto na nilang MAG-REGISTER/MAG-LOGIN.
+    // Kaya dapat i-clear na natin ang guest mode.
+    
+    // Set a flag to FORCE the registration panel open
+    $_SESSION['show_register_panel'] = true;
+    
+    // Optionally set a message for the user
+    $_SESSION['login_error'] = "To get full access, you must first register for an account.";
+
+    // Redirect pabalik sa login.php (pero dahil may 'show_register_panel' flag, 
+    // magre-render siya sa Registration panel)
+    header("Location: login.php");
+    exit();
+}
         
-    // The commented-out form submission logic from the original rehome.js is omitted as the
-    // PHP handles the submission and thank you message via a redirect/conditional display.
+    // ✅ START: NEW SCRIPT FOR LOGIN MODAL
+    document.addEventListener('DOMContentLoaded', () => {
+        // Echo PHP variable to check login status
+        const isLoggedIn = <?= $isLoggedIn ? 'true' : 'false' ?>;
+
+        if (!isLoggedIn) {
+            // Get the modal elements
+            const loginRegisterPopup = document.getElementById('loginRegisterPopup');
+            const popupLoginBtn = document.getElementById('popupLoginBtn');
+            const popupRegisterBtn = document.getElementById('popupRegisterBtn');
+            const popupCancelBtn = document.getElementById('popupCancelBtn');
+
+            // Show the modal
+            if (loginRegisterPopup) {
+                loginRegisterPopup.style.display = 'flex';
+            }
+
+            // Add button listeners
+            if (popupLoginBtn) {
+                popupLoginBtn.addEventListener('click', () => {
+                    window.location.href = '../loginFile/login.php';
+                });
+            }
+            if (popupRegisterBtn) {
+                popupRegisterBtn.addEventListener('click', () => {
+                    window.location.href = '../loginFile/register-process.php';
+                });
+            }
+            if (popupCancelBtn) {
+                popupCancelBtn.addEventListener('click', () => {
+                    // Redirect to homepage, as they can't use this page
+                    window.location.href = '../HomeFile/Homepage.php';
+                });
+            }
+        }
+    });
+    // ✅ END: NEW SCRIPT
 </script>
 </html>

@@ -1,4 +1,7 @@
 <?php
+// Tiyakin na simulan ang session sa pinaka-una bago mag-output ng kahit ano
+session_start();
+
 // --- DATABASE CONNECTION AND DATA RETRIEVAL ---
 
 // 1. Connection Variables (Update if your XAMPP setup is different)
@@ -16,11 +19,18 @@ if ($conn->connect_error) {
     die("Connection failed: " . $conn->connect_error);
 }
 
-// 3. Define the Caretaker (Hardcoded for this demo, usually determined by login session)
-$caretakerName = "May Lopez"; 
+// 3. Define the Caretaker (Kukuha sa Session ng totoong nakalog-in na user)
+if (isset($_SESSION['username'])) {
+    $caretakerName = $_SESSION['username'];
+} else {
+    // 🚨 WALANG NAKALOG-IN: Magtatapos ang script at ire-redirect sana sa login page.
+    // Para sa debugging: Ipakita ang error sa dashboard
+    $caretakerName = 'NO USER SESSION FOUND'; 
+    // Recommended action: header('Location: login.html'); exit;
+}
 
 // 4. Fetch Caretaker Profile Data
-$profile_sql = "SELECT * FROM caretakers WHERE name = ?";
+$profile_sql = "SELECT * FROM user_access_db WHERE username = ?";
 $stmt_profile = $conn->prepare($profile_sql);
 $stmt_profile->bind_param("s", $caretakerName); 
 $stmt_profile->execute();
@@ -29,24 +39,25 @@ $profile = $profile_result->fetch_assoc();
 
 if ($profile) {
     // Escape output for safety (XSS prevention)
-    $caretakerName = htmlspecialchars($profile['name']);
+    $caretakerName = htmlspecialchars($profile['username']);
     $caretakerEmail = htmlspecialchars($profile['email']);
     $caretakerContact = htmlspecialchars($profile['contact_number']);
-    $registrationDate = htmlspecialchars($profile['registration_date']);
-    $approvalDate = htmlspecialchars($profile['approval_date']);
+    $registrationDate = htmlspecialchars($profile['created_at']);
+    // Fallback if the caretaker isn't found sa database
+    $approvalDate = 'N/A'; // Assuming 'approvalDate' is not in user_access_db
 } else {
-    // Fallback if the caretaker isn't found
-    $caretakerName = 'Caretaker Not Found';
+    // Fallback if the caretaker isn't found sa database
     $caretakerEmail = 'N/A';
     $caretakerContact = 'N/A';
     $registrationDate = 'N/A';
     $approvalDate = 'N/A';
 }
 
-// 5. Fetch Tasks Data
-// Order by time_group (Morning, Afternoon, Evening) and then by task_id
-$tasks_sql = "SELECT * FROM tasks WHERE caretaker_name = ? ORDER BY FIELD(time_group, 'morning', 'afternoon', 'evening'), task_id ASC";
+// 5. Fetch Daily Caretaking Data
+// Ginamit ang dailycaretaking table at CaretakerAssigned column
+$tasks_sql = "SELECT * FROM dailycaretaking WHERE CaretakerAssigned = ? ORDER BY DailyRecordID ASC";
 $stmt_tasks = $conn->prepare($tasks_sql);
+// Tandaan: Ang username na nasa session ay ginagamit para i-filter ang CaretakerAssigned
 $stmt_tasks->bind_param("s", $caretakerName); 
 $stmt_tasks->execute();
 $tasks_result = $stmt_tasks->get_result();
@@ -56,11 +67,11 @@ $tasks = $tasks_result->fetch_all(MYSQLI_ASSOC);
 
 $conn->close();
 
-// 6. PHP helper function to generate the status button HTML
+// 6. PHP helper function to generate the status button HTML (BINAGO DITO: 'status' - lowercase)
 function get_status_button_html($task) {
+    // BINAGO: Ginamit ang 'status' (lowercase) at 'DailyRecordID'
     $status = $task['status'];
-    // IMPORTANT: Include task_id in the button's JS call
-    $taskId = $task['task_id']; 
+    $taskId = $task['DailyRecordID']; 
     
     if ($status === 'Done') {
         return '<button class="status-button status-done" disabled>Done</button>';
@@ -82,7 +93,7 @@ function get_status_button_html($task) {
     <title>Caretaker Dashboard</title>
     
     <style>
-        /* --- CSS STYLES ARE INCLUDED HERE --- */
+        /* --- CSS STYLES ARE INCLUDED HERE (NO CHANGES) --- */
         * {
             box-sizing: border-box;
             margin: 0;
@@ -662,6 +673,142 @@ function get_status_button_html($task) {
                 font-size: 14px !important;
             }
         }
+        /* [START] NEW STYLES for Photo Grid Gallery (Boxy 4x2 Grid) */
+
+        .gallery-container {
+            padding: 20px 0;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .photo-grid {
+            /* 4 columns by default on large screens */
+            display: grid;
+            grid-template-columns: repeat(4, 1fr); 
+            gap: 20px; /* Slightly increased gap for better separation */
+        }
+
+        .photo-item {
+            position: relative;
+            overflow: hidden;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.15); /* Stronger box shadow */
+            transition: transform 0.3s ease-in-out;
+            cursor: pointer;
+            
+            /* Boxy effect: Using padding-top trick for aspect ratio */
+            padding-top: 100%; /* Makes the height equal to the width (Square) */
+        }
+        
+        .photo-item img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%; /* Occupy the full square container */
+            object-fit: cover;
+            display: block;
+            transition: opacity 0.3s;
+        }
+        
+        .photo-item:hover {
+            transform: scale(1.05); 
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3); /* Stronger hover shadow */
+            z-index: 5;
+        }
+        
+        /* Hover Overlay Animation */
+        .photo-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(205, 140, 95, 0.95); /* A bit more opaque */
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            opacity: 0; 
+            transition: opacity 0.5s ease-in-out; 
+            padding: 15px; /* Increased padding */
+            text-align: center;
+        }
+
+        .photo-item:hover .photo-overlay {
+            opacity: 1;
+        }
+        
+        .photo-overlay h3 {
+            margin: 0;
+            font-size: 1.3em; /* Slightly larger font */
+            margin-bottom: 5px;
+            transform: translateY(15px); 
+            transition: transform 0.5s ease;
+            font-weight: bold;
+        }
+        
+        .photo-overlay p {
+            font-size: 0.9em; /* Slightly larger font */
+            transform: translateY(15px); 
+            transition: transform 0.5s ease 0.1s; 
+        }
+        
+        /* Slide-up effect on hover */
+        .photo-item:hover .photo-overlay h3,
+        .photo-item:hover .photo-overlay p {
+            transform: translateY(0);
+        }
+
+        /* [END] NEW STYLES for Photo Grid Gallery */
+
+
+        /* Resposive */
+        @media (max-width: 1024px) {
+            .photo-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+            .photo-item {
+                 padding-top: 100%;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .sidebar:not(.collapsed) {
+                width: 70px;
+                transform: translateX(0); 
+            }
+            .main, .navbar {
+                margin-left: 70px !important;
+                left: 70px !important; 
+            }
+            
+            .profile span {
+                display: none;
+            }
+
+            .photo-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+        }
+
+        @media (max-width: 480px) {
+            .main {
+                padding: 15px; 
+                padding-top: 10px;
+            }
+
+            .photo-grid {
+                grid-template-columns: 1fr;
+                gap: 15px;
+            }
+            .photo-item {
+                 padding-top: 75%;
+            }
+            
+        }
 
     </style>
 </head>
@@ -709,7 +856,77 @@ function get_status_button_html($task) {
     <div class="main" id="mainContent">
         <div class="hp" id="homePage">
             <h2>Welcome, <?php echo $caretakerName; ?>!</h2>
+
+            <div class="gallery-container">
+                <div class="photo-grid">
+                    
+                    <div class="photo-item">
+                        <img src="img/1.jpg" alt="Volunteer bonding with dog" />
+                        <div class="photo-overlay">
+                            <h3>Affection and Care</h3>
+                            <p>Every dog deserves love and attention.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="photo-item">
+                        <img src="img/6.jpg" alt="Dogs eating indoors" />
+                        <div class="photo-overlay">
+                            <h3>Full Bowls</h3>
+                            <p>Ensuring every furbaby is well-fed and healthy.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="photo-item">
+                        <img src="img/3.jpg" alt="Street feeding outreach" />
+                        <div class="photo-overlay">
+                            <h3>Community Outreach</h3>
+                            <p>Reaching out to dogs in need outside the shelter.</p>
+                        </div>
+                    </div>
+
+                    <div class="photo-item">
+                        <img src="img/4.jpg" alt="Volunteer interacting with dogs" />
+                        <div class="photo-overlay">
+                            <h3>Outdoor Playtime</h3>
+                            <p>Socialization and exercise are crucial for their well-being.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="photo-item">
+                        <img src="img/5.jpg" alt="Dogs waiting patiently for food" />
+                        <div class="photo-overlay">
+                            <h3>Patience is a Virtue</h3>
+                            <p>Waiting excitedly for their turn to eat!</p>
+                        </div>
+                    </div>
+                    
+                    <div class="photo-item">
+                        <img src="img/2.jpg" alt="Volunteer taking care of small dog" />
+                        <div class="photo-overlay">
+                            <h3>Gentle Handling</h3>
+                            <p>Providing specialized care for our smaller rescues.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="photo-item">
+                        <img src="img/7.jpg" alt="Group of dogs waiting" />
+                        <div class="photo-overlay">
+                            <h3>Group Feeding</h3>
+                            <p>Organized meal times to maintain order and harmony.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="photo-item">
+                        <img src="img/8.jpg" alt="Other pets (cat or kitten)" />
+                        <div class="photo-overlay">
+                            <h3>Other Furbabies</h3>
+                            <p>Our commitment extends to other rescued animals too!</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
+
         
         <div id="schedulesTasks" class="section" style="display: none;">
             <div id="caretakingDashboard">
@@ -747,28 +964,25 @@ function get_status_button_html($task) {
                         </thead>
                         <tbody id="caretakingTableBody">
                             <?php 
-                                $current_group = '';
+                                // Inalis ang Time Grouping logic dahil walang time_group ang dailycaretaking table
                                 $original_index = 0;
-                                // $tasks contains the data fetched from the database
+                                // $tasks contains the data fetched from the dailycaretaking table
                                 foreach ($tasks as $task) {
-                                    // Check if a new time group header is needed
-                                    // Assuming 'group_label' and 'time_group' are columns in your 'tasks' table
-                                    if ($task['group_label'] !== $current_group) {
-                                        echo "<tr class='time-header' data-time-group='{$task['time_group']}'>\n";
-                                        echo "<th colspan='8'>{$task['group_label']}</th>\n";
-                                        echo "</tr>\n";
-                                        $current_group = $task['group_label'];
-                                    }
                                     
-                                    // Generate the data row
-                                    echo "<tr data-status='{$task['status']}' data-time-group='{$task['time_group']}' data-task-id='{$task['task_id']}' data-original-index='{$original_index}'>\n";
-                                    echo "<td>" . htmlspecialchars($task['pet_id_name']) . "</td>\n";
-                                    echo "<td>" . htmlspecialchars($task['caretaker_name']) . "</td>\n";
-                                    echo "<td>" . htmlspecialchars($task['feeding_schedule']) . "</td>\n";
-                                    echo "<td>" . htmlspecialchars($task['exercise_schedule']) . "</td>\n";
-                                    echo "<td>" . htmlspecialchars($task['medical_needs']) . "</td>\n";
-                                    echo "<td>" . htmlspecialchars($task['hygiene_notes']) . "</td>\n";
-                                    echo "<td>" . htmlspecialchars($task['behavior_notes']) . "</td>\n";
+                                    // Gumamit ng dummy time-group dahil wala ito sa dailycaretaking table. 
+                                    // Ito ay kailangan para sa JS filtering.
+                                    $dummy_time_group = 'morning'; 
+                                    
+                                    // Ginamit ang 'status' (lowercase)
+                                    echo "<tr data-status='{$task['status']}' data-time-group='{$dummy_time_group}' data-task-id='{$task['DailyRecordID']}' data-original-index='{$original_index}'>\n";
+                                    // BINAGO: Ginamit ang mga column names mula sa dailycaretaking table
+                                    echo "<td>" . htmlspecialchars($task['PetKey']) . "</td>\n";
+                                    echo "<td>" . htmlspecialchars($task['CaretakerAssigned']) . "</td>\n";
+                                    echo "<td>" . htmlspecialchars($task['FeedingSchedule']) . "</td>\n";
+                                    echo "<td>" . htmlspecialchars($task['ExerciseSchedule']) . "</td>\n";
+                                    echo "<td>" . htmlspecialchars($task['MedicalNeeds']) . "</td>\n";
+                                    echo "<td>" . htmlspecialchars($task['Hygiene']) . "</td>\n";
+                                    echo "<td>" . htmlspecialchars($task['BehaviorNotes']) . "</td>\n";
                                     echo "<td class='status-cell'>" . get_status_button_html($task) . "</td>\n";
                                     echo "</tr>\n";
                                     $original_index++;
@@ -797,10 +1011,6 @@ function get_status_button_html($task) {
                     <input type="email" id="contactEmail" name="contactEmail" value="<?php echo $caretakerEmail; ?>" required readonly>
                 </div>
                 
-                <div class="contact-details-group" style="margin-top: 15px;">
-                    <label for="contactNumber">Contact Number</label>
-                    <input type="text" id="contactNumber" name="contactNumber" value="<?php echo $caretakerContact; ?>" required readonly>
-                </div>
             </div>
             
             <div class="profile-form-group">
@@ -831,7 +1041,6 @@ function get_status_button_html($task) {
 
     <script>
         // Store the PHP generated task data as a JavaScript array for client-side manipulation
-        // This data now comes from the MySQL database via PHP (json_encode)
         const initialTasks = <?php echo json_encode($tasks); ?>;
 
         // Data structure to hold the tasks and their current status
@@ -846,43 +1055,27 @@ function get_status_button_html($task) {
             const searchInput = document.getElementById('petSearch');
             const sortFilter = document.getElementById('sortFilter');
 
-            // --- INITIAL DATA EXTRACTION ---
-            // This initializes the JS data structure based on the data fetched by PHP
-            let currentGroup = '';
-            
+            // --- INITIAL DATA EXTRACTION (BINAGO DITO: 'status' - lowercase) ---
             initialTasks.forEach((data, index) => {
-                // Add header if the group changes (assumes groups are fetched ordered)
-                if (data.group_label !== currentGroup) {
-                    // Create the header HTML template (used later for re-rendering)
-                    const headerHtml = `<tr class='time-header' data-time-group='${data.time_group}'><th colspan='8'>${data.group_label}</th></tr>`;
-                    taskData.push({
-                        type: 'header',
-                        content: headerHtml,
-                        group: data.group_label,
-                        index: index 
-                    });
-                    currentGroup = data.group_label;
-                }
-                
-                // Add the data row details
+                // TANDAAN: Ginamit ang 'status' (lowercase s)
                 taskData.push({
                     type: 'data',
-                    task_id: data.task_id, 
-                    petIdName: data.pet_id_name,
-                    caretaker: data.caretaker_name,
-                    feeding: data.feeding_schedule,
-                    exercise: data.exercise_schedule,
-                    medical: data.medical_needs,
-                    hygiene: data.hygiene_notes,
-                    behavior: data.behavior_notes,
-                    status: data.status,
-                    group: data.group_label,
+                    task_id: data.DailyRecordID, 
+                    petIdName: data.PetKey,       
+                    caretaker: data.CaretakerAssigned, 
+                    feeding: data.FeedingSchedule,     
+                    exercise: data.ExerciseSchedule,   
+                    medical: data.MedicalNeeds,        
+                    hygiene: data.Hygiene,             
+                    behavior: data.BehaviorNotes,      
+                    status: data.status,               // BINAGO: Ginamit ang 'status' (lowercase)
+                    group: 'Daily Caretaking',         // DUMMY VALUE
                     index: index 
                 });
             });
 
 
-            // --- Navigation & Utility Functions ---
+            // --- Navigation & Utility Functions (NO CHANGES) ---
 
             function showSection(event, sectionId) {
                 document.querySelectorAll(".main > div").forEach(sec => sec.style.display = "none");
@@ -921,10 +1114,7 @@ function get_status_button_html($task) {
             }
             window.closeLogoutModal = closeLogoutModal;
             
-            // 🚨 LOGOUT FIX: TINANGGAL ANG alert() FUNCTION 🚨
             function confirmLogout() {
-                // TANGGALIN NA ANG ALERT() PARA MAGANDA ANG USER EXPERIENCE.
-                
                 // 🚨 Siguraduhin mo na tama ang filename ng login page mo 🚨
                 window.location.href = "login.html"; // <-- Pwede mong palitan ng "index.php" o "login.php"
             }
@@ -940,7 +1130,7 @@ function get_status_button_html($task) {
 
             // --- Data Manipulation and Rendering ---
 
-            // Function to generate the HTML for the status cell
+            // Function to generate the HTML for the status cell (NO CHANGES)
             function getStatusHtml(status, taskId) {
                 // This uses template literals for the HTML structure
                 if (status === 'Done') {
@@ -953,7 +1143,7 @@ function get_status_button_html($task) {
                 }
             }
             
-            // Function to update the data array and re-render the table (Uses AJAX to call update_status.php)
+            // Function to update the data array and re-render the table (NO CHANGES in JS logic, calls update_status.php)
             async function updateStatus(button, newStatus, taskId) {
                 // 1. Send an AJAX request to the server (update_status.php) to save the change
                 try {
@@ -984,8 +1174,7 @@ function get_status_button_html($task) {
 
                 } catch (error) {
                     console.error('Error updating status:', error);
-                    // This is the alert you are seeing! Will show detailed error if possible.
-                    alert('Failed to update status in the database. Please check your XAMPP server, MySQL connection details, and the update_status.php file.');
+                    alert('Failed to update status in the database. Please check your XAMPP server, MySQL connection details, and the update_status.php file. Error: ' + error.message);
                 }
             }
             window.updateStatus = updateStatus;
@@ -995,8 +1184,7 @@ function get_status_button_html($task) {
                 return parts.length > 1 ? parts[1].trim().toLowerCase() : text.trim().toLowerCase(); 
             }
 
-            // --- FILTER AND SORT LOGIC ---
-
+            // --- FILTER AND SORT LOGIC (NO CHANGES) ---
             function filterAndSortTable() {
                 const searchValue = searchInput.value.toLowerCase();
                 const sortValue = sortFilter.value;
@@ -1030,7 +1218,7 @@ function get_status_button_html($task) {
                 } else if (sortValue === 'All' || sortValue === 'Not Started' || sortValue === 'Working' || sortValue === 'Done') {
                     // --- 'All' or Status Filter (Restore Original Time Grouping) ---
                     
-                    // Sort the filtered list back to the original index order (which is by time group)
+                    // Sort the filtered list back to the original index order 
                     filteredDataRows.sort((a, b) => a.index - b.index);
                 }
 
@@ -1038,55 +1226,23 @@ function get_status_button_html($task) {
                 // 3. Re-render the Table based on the sort type
                 caretakingTableBody.innerHTML = '';
                 
-                if (sortValue === 'NameAsc' || sortValue === 'NameDesc') {
-                    // Append only the sorted data rows (omitting time headers)
-                    filteredDataRows.forEach(item => {
-                        const timeGroupClass = item.group.toLowerCase().split(' ')[0]; 
-                        caretakingTableBody.insertAdjacentHTML('beforeend', `
-                            <tr data-status="${item.status}" data-time-group="${timeGroupClass}" data-task-id="${item.task_id}">
-                                <td>${item.petIdName}</td>
-                                <td>${item.caretaker}</td>
-                                <td>${item.feeding}</td>
-                                <td>${item.exercise}</td>
-                                <td>${item.medical}</td>
-                                <td>${item.hygiene}</td>
-                                <td>${item.behavior}</td>
-                                ${getStatusHtml(item.status, item.task_id)}
-                            </tr>
-                        `);
-                    });
-
-                } else {
-                    // Append Time Headers and Data Rows (for All/Status filters to maintain visual grouping)
-                    const renderedGroups = new Set();
-
-                    filteredDataRows.forEach(item => {
-                        // Check if the header for this group has been rendered
-                        if (!renderedGroups.has(item.group)) {
-                            // Find and append the corresponding header HTML from the stored data
-                            const headerItem = taskData.find(d => d.type === 'header' && d.group === item.group);
-                            if (headerItem) {
-                                caretakingTableBody.insertAdjacentHTML('beforeend', headerItem.content);
-                                renderedGroups.add(item.group);
-                            }
-                        }
-                        
-                        // Append the data row
-                        const timeGroupClass = item.group.toLowerCase().split(' ')[0];
-                        caretakingTableBody.insertAdjacentHTML('beforeend', `
-                            <tr data-status="${item.status}" data-time-group="${timeGroupClass}" data-task-id="${item.task_id}">
-                                <td>${item.petIdName}</td>
-                                <td>${item.caretaker}</td>
-                                <td>${item.feeding}</td>
-                                <td>${item.exercise}</td>
-                                <td>${item.medical}</td>
-                                <td>${item.hygiene}</td>
-                                <td>${item.behavior}</td>
-                                ${getStatusHtml(item.status, item.task_id)}
-                            </tr>
-                        `);
-                    });
-                }
+                // Append only the sorted data rows. Walang Time Headers sa dailycaretaking data.
+                filteredDataRows.forEach(item => {
+                    // Gumamit ng dummy timeGroupClass
+                    const timeGroupClass = 'morning'; 
+                    caretakingTableBody.insertAdjacentHTML('beforeend', `
+                        <tr data-status="${item.status}" data-time-group="${timeGroupClass}" data-task-id="${item.task_id}">
+                            <td>${item.petIdName}</td>
+                            <td>${item.caretaker}</td>
+                            <td>${item.feeding}</td>
+                            <td>${item.exercise}</td>
+                            <td>${item.medical}</td>
+                            <td>${item.hygiene}</td>
+                            <td>${item.behavior}</td>
+                            ${getStatusHtml(item.status, item.task_id)}
+                        </tr>
+                    `);
+                });
             }
             
             // --- INITIALIZATION ---
